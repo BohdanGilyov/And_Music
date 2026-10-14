@@ -27,7 +27,7 @@ public class MainController {
 
             stage.setX(Math.random()*1920);
             stage.setY(Math.random()*1080);
-            stage.setTitle("RICKROLL" + Math.random()*1000);
+            stage.setTitle("RICKROLL" + " " + Math.random()*1000);
             stage.setScene(scene);
             stage.initModality(Modality.APPLICATION_MODAL);
 
