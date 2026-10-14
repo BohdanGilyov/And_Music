@@ -18,14 +18,16 @@ public class MainController {
 
     @FXML
     void buttonOnAction(ActionEvent event) throws IOException {
-        for (int i = 0; i < 100; i++) {
+        for (int i = 0; i < 1000; i++) {
             var loader = new FXMLLoader(getClass().getResource("Secret.fxml"));
             Parent rootPane = loader.load();
 
             var scene = new Scene(rootPane);
             var stage = new Stage();
 
-            stage.setTitle("RICKROLL");
+            stage.setX(Math.random()*1920);
+            stage.setY(Math.random()*1080);
+            stage.setTitle("RICKROLL" + Math.random()*1000);
             stage.setScene(scene);
             stage.initModality(Modality.APPLICATION_MODAL);
 
