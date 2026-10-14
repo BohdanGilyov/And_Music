@@ -18,17 +18,19 @@ public class MainController {
 
     @FXML
     void buttonOnAction(ActionEvent event) throws IOException {
-        var loader = new FXMLLoader(getClass().getResource("Secret.fxml"));
-        Parent rootPane = loader.load();
+        for (int i = 0; i < 100; i++) {
+            var loader = new FXMLLoader(getClass().getResource("Secret.fxml"));
+            Parent rootPane = loader.load();
 
-        var scene = new Scene(rootPane);
-        var stage = new Stage();
+            var scene = new Scene(rootPane);
+            var stage = new Stage();
 
-        stage.setTitle("RICKROLL");
-        stage.setScene(scene);
-        stage.initModality(Modality.APPLICATION_MODAL);
+            stage.setTitle("RICKROLL");
+            stage.setScene(scene);
+            stage.initModality(Modality.APPLICATION_MODAL);
 
-        // otvor okno a cakaj kym ho niekto zavrie
-        stage.showAndWait();
+            // otvor okno a cakaj kym ho niekto zavrie
+            stage.showAndWait();
+        }
     }
 }
