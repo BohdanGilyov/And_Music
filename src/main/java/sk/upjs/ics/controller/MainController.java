@@ -1,4 +1,4 @@
-package sk.upjs.ics;
+package sk.upjs.ics.controller;
 
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
