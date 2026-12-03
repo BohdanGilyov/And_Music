@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: and_music_db
+
+    environment:
+      POSTGRES_DB: and_music
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/and_music_schema.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+volumes:
+  postgres_data:
