@@ -11,3 +11,4 @@ public class Album {
     private String coverUrl;
 
 }
+ 

@@ -1,5 +1,19 @@
 package sk.upjs.ics.DAO;
 
-public interface ArtistDAO {
+import sk.upjs.ics.model.Artist;
 
+import java.util.List;
+
+public interface ArtistDAO {
+    Artist findById(long id);
+    List<Artist> findAll();
+    List<Artist> findByName(String name);
+
+    void create(Artist artist);
+    void update(Artist artist);
+    void delete(long id);
+
+    List<Artist> findByUserId(long userId);
+    void addArtistToUser(long userId, long artistId);
+    void removeArtistFromUser(long userId, long artistId);
 }
