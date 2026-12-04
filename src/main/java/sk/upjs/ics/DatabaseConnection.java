@@ -6,8 +6,9 @@ import java.sql.SQLException;
 
 public class DatabaseConnection {
 
-    private static final String URL =
-            "jdbc:postgresql://localhost:5432/and_music";
+    private static String PORT = System.getenv().getOrDefault("DB_PORT", "5432");
+
+    private static final String URL = "jdbc:postgresql://localhost:" + PORT + "/and_music";
 
     private static final String USER = "postgres";
 
