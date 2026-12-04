@@ -8,7 +8,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
-
 import java.io.IOException;
 
 public class MainController {
@@ -18,7 +17,7 @@ public class MainController {
 
     @FXML
     void buttonOnAction(ActionEvent event) throws IOException {
-        for (int i = 0; i < 1000; i++) {
+        for (int i = 0; i < 100; i++) {
             var loader = new FXMLLoader(getClass().getResource("Secret.fxml"));
             Parent rootPane = loader.load();
 
@@ -33,6 +32,7 @@ public class MainController {
 
             // otvor okno a cakaj kym ho niekto zavrie
             stage.showAndWait();
+//            stage.show();
         }
     }
 }
