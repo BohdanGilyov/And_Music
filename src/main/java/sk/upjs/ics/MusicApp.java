@@ -7,18 +7,19 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 
 public class MusicApp extends Application {
+
     @Override
     public void start(Stage stage) throws Exception {
         var loader = new FXMLLoader(getClass().getResource("Main.fxml"));
         Parent rootPane = loader.load();
-
         var scene = new Scene(rootPane);
         stage.setTitle("&Music");
         stage.setScene(scene);
         stage.show();
     }
 
-    static void main(String[] args) {
+    public static void main(String[] args) {
         launch(args);
     }
+
 }

@@ -1,19 +1,19 @@
 package sk.upjs.ics.DAO;
 
 import sk.upjs.ics.model.Song;
-import sk.upjs.ics.model.User;
-
 import java.util.List;
 
 public interface SongDAO {
 
-    Song search (String query);
+    List<Song> search(String query);
 
     Song findById(Long id);
 
+    Song findByJamendoId(long jamendoId);
+
     List<Song> findAllPublic();
 
-    Song findByArtist(String artistName);
+    List<Song> findByArtist(String artistName);
 
     List<Song> findByAlbum(String albumTitle);
 
@@ -21,12 +21,10 @@ public interface SongDAO {
 
     List<Song> findByMood(String moodName);
 
-    Song create(User user) ;
+    Song create(Song song);
 
-    Song update(User user);
+    Song update(Song song);
 
     void delete(Long id);
-
-
 
 }

@@ -4,7 +4,7 @@ import sk.upjs.ics.model.User;
 
 public interface UserDAO {
 
-    User create(User user) ;
+    User create(User user);
 
     User update(User user);
 
@@ -17,4 +17,5 @@ public interface UserDAO {
     User reactivate(Long id);
 
     void delete(Long id);
+
 }

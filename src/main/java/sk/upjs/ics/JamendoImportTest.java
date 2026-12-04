@@ -1,16 +1,14 @@
 package sk.upjs.ics;
 
-import sk.upjs.ics.api.JamendoClient;
 import sk.upjs.ics.api.JamendoTrack;
-import sk.upjs.ics.DAO.postgresqlDAO.JamendoImportDAO;
+import sk.upjs.ics.player.MusicService;
 import java.util.List;
 
 public class JamendoImportTest {
 
     public static void main(String[] args) throws Exception {
-        JamendoClient client = new JamendoClient();
-        JamendoImportDAO importDAO = new JamendoImportDAO();
-        List<JamendoTrack> tracks = client.search("rock");
+        MusicService service = Factory.INSTANCE.getMusicService();
+        List<JamendoTrack> tracks = service.search("rock");
 
         if (tracks.isEmpty()) {
             System.out.println("No tracks found");
@@ -23,11 +21,11 @@ public class JamendoImportTest {
         System.out.println("Artist: " + track.artistName());
         System.out.println("Jamendo ID: " + track.id());
 
-        long firstId = importDAO.save(track);
+        long firstId = service.importTrack(track);
 
         System.out.println("PostgreSQL ID: " + firstId);
 
-        long secondId = importDAO.save(track);
+        long secondId = service.importTrack(track);
 
         System.out.println("Repeated import ID: " + secondId);
 

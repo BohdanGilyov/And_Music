@@ -5,39 +5,40 @@ import sk.upjs.ics.model.User;
 
 public class PostgresUserDAO implements UserDAO {
 
-    //todo: implement methods for UserDAO interface
+    // TODO: implement sql operations using DatabaseConnection.
+
     @Override
     public User create(User user) {
-        return null;
+        throw new UnsupportedOperationException("UserDAO.create is not implemented yet");
     }
 
     @Override
     public User update(User user) {
-        return null;
+        throw new UnsupportedOperationException("UserDAO.update is not implemented yet");
     }
 
     @Override
     public User findById(Long id) {
-        return null;
+        throw new UnsupportedOperationException("UserDAO.findById is not implemented yet");
     }
 
     @Override
     public User findByEmail(String email) {
-        return null;
+        throw new UnsupportedOperationException("UserDAO.findByEmail is not implemented yet");
     }
 
     @Override
     public void deactivate(Long id) {
-
+        throw new UnsupportedOperationException("UserDAO.deactivate is not implemented yet");
     }
 
     @Override
     public User reactivate(Long id) {
-        return null;
+        throw new UnsupportedOperationException("UserDAO.reactivate is not implemented yet");
     }
 
     @Override
     public void delete(Long id) {
-
+        throw new UnsupportedOperationException("UserDAO.delete is not implemented yet");
     }
 }
