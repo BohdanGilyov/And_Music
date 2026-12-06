@@ -10,7 +10,7 @@ public class MusicApp extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
-        var loader = new FXMLLoader(getClass().getResource("login.fxml"));
+        var loader = new FXMLLoader(getClass().getResource("Login.fxml"));
         Parent rootPane = loader.load();
         var scene = new Scene(rootPane);
         stage.setTitle("Login - &Music");

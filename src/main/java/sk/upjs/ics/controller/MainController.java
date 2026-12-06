@@ -44,7 +44,7 @@ public class MainController {
     private void handleLogout() {
         try {
             Parent loginView = FXMLLoader.load(
-                    getClass().getResource("/sk/upjs/ics/login.fxml"));
+                    getClass().getResource("/sk/upjs/ics/Login.fxml"));
             Stage stage = (Stage) logoutButton.getScene().getWindow();
             stage.setScene(new Scene(loginView));
             stage.setTitle("Login - &Music");

@@ -8,6 +8,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.stage.Modality;
 import javafx.stage.Stage;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.User;
@@ -61,6 +62,20 @@ public class LoginController {
 
     @FXML
     public void handleRegister(ActionEvent event) {
-        errorLabel.setText("Registration is not available yet.");
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/sk/upjs/ics/Register.fxml"));
+            Parent registrationView = loader.load();
+
+            Stage registrationStage = new Stage();
+            registrationStage.setTitle("Create account - &Music");
+            registrationStage.setScene(new Scene(registrationView));
+            registrationStage.initOwner(usernameField.getScene().getWindow());
+            registrationStage.initModality(Modality.WINDOW_MODAL);
+            registrationStage.setResizable(false);
+            registrationStage.show();
+        } catch (IOException e) {
+            errorLabel.setText("Could not open the registration window.");
+        }
     }
 }
