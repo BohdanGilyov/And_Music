@@ -3,9 +3,13 @@ package sk.upjs.ics;
 import sk.upjs.ics.DAO.*;
 import sk.upjs.ics.DAO.postgresqlDAO.*;
 import sk.upjs.ics.api.JamendoClient;
+import sk.upjs.ics.service.AlbumService;
+import sk.upjs.ics.service.ArtistService;
+import sk.upjs.ics.service.AuthService;
 import sk.upjs.ics.service.MusicService;
-import sk.upjs.ics.service.UserService;
 import sk.upjs.ics.service.PlaylistService;
+import sk.upjs.ics.service.SongService;
+import sk.upjs.ics.service.UserService;
 
 public enum Factory {
     INSTANCE;
@@ -20,6 +24,10 @@ public enum Factory {
     private MusicService musicService;
     private UserService userService;
     private PlaylistService playlistService;
+    private AlbumService albumService;
+    private ArtistService artistService;
+    private SongService songService;
+    private AuthService authService;
 
     public synchronized AlbumDAO getAlbumDAO() {
         if (albumDAO == null) {
@@ -89,5 +97,33 @@ public enum Factory {
             playlistService = new PlaylistService();
         }
         return playlistService;
+    }
+
+    public synchronized AlbumService getAlbumService() {
+        if (albumService == null) {
+            albumService = new AlbumService();
+        }
+        return albumService;
+    }
+
+    public synchronized ArtistService getArtistService() {
+        if (artistService == null) {
+            artistService = new ArtistService();
+        }
+        return artistService;
+    }
+
+    public synchronized SongService getSongService() {
+        if (songService == null) {
+            songService = new SongService();
+        }
+        return songService;
+    }
+
+    public synchronized AuthService getAuthService() {
+        if (authService == null) {
+            authService = new AuthService();
+        }
+        return authService;
     }
 }

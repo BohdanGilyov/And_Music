@@ -9,8 +9,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
+import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.User;
-import sk.upjs.ics.service.AuthService;
 
 import java.io.IOException;
 
@@ -37,13 +37,18 @@ public class LoginController {
         }
 
         try {
-            User user = new AuthService().authenticate(usernameOrEmail, password);
+            User user = Factory.INSTANCE.getAuthService()
+                    .authenticate(usernameOrEmail, password);
             if (user == null) {
                 errorLabel.setText("Invalid username/email or password.");
                 return;
             }
 
-            Parent mainView = FXMLLoader.load(getClass().getResource("/sk/upjs/ics/Main.fxml"));
+            FXMLLoader mainLoader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Main.fxml"));
+            Parent mainView = mainLoader.load();
+            MainController mainController = mainLoader.getController();
+            mainController.setUser(user);
+
             Stage stage = (Stage) usernameField.getScene().getWindow();
             stage.setScene(new Scene(mainView));
             stage.setTitle("&Music");

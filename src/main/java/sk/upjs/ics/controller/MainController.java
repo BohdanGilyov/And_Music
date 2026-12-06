@@ -1,30 +1,59 @@
 package sk.upjs.ics.controller;
 
-import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.stage.Modality;
+import javafx.scene.control.Label;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import sk.upjs.ics.model.User;
+
 import java.io.IOException;
+import java.util.Objects;
 
 public class MainController {
 
     @FXML
-    private Button button;
+    private Text greetingLabel;
 
     @FXML
-    void buttonOnAction(ActionEvent event) throws IOException {
-        var loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Secret.fxml"));
-        Parent rootPane = loader.load();
-        Stage stage = new Stage();
-        stage.setTitle("RICKROLL");
-        stage.setScene(new Scene(rootPane));
-        stage.initOwner(button.getScene().getWindow());
-        stage.initModality(Modality.WINDOW_MODAL);
-        stage.show();
+    private Label roleLabel;
+
+    @FXML
+    private Button logoutButton;
+
+    private User user;
+
+    public void setUser(User user) {
+        this.user = Objects.requireNonNull(user, "user");
+        String username = user.getUsername();
+        greetingLabel.setText("Welcome, "
+                + (username == null || username.isBlank() ? "listener" : username) + "!");
+        roleLabel.setText(user.getRole() == null ? "USER" : user.getRole().name());
     }
 
+
+    public User getUser() {
+        return user;
+    }
+
+    @FXML
+    private void handleLogout() {
+        try {
+            Parent loginView = FXMLLoader.load(
+                    getClass().getResource("/sk/upjs/ics/login.fxml"));
+            Stage stage = (Stage) logoutButton.getScene().getWindow();
+            stage.setScene(new Scene(loginView));
+            stage.setTitle("Login - &Music");
+        } catch (IOException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Logout failed");
+            alert.setHeaderText("Could not open the login screen.");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
 }

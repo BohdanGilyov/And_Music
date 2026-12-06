@@ -28,6 +28,14 @@ public class PostgresUserDAO implements UserDAO {
     }
 
     @Override
+    public User findByUsernameOrEmail(String usernameOrEmail) {
+        // TODO: Find by case-insensitive username or email and map password_hash and active.
+        // Return null when no user matches.
+        throw new UnsupportedOperationException(
+                "UserDAO.findByUsernameOrEmail is not implemented yet");
+    }
+
+    @Override
     public void deactivate(Long id) {
         throw new UnsupportedOperationException("UserDAO.deactivate is not implemented yet");
     }

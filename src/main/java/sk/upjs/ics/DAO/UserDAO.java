@@ -12,6 +12,8 @@ public interface UserDAO {
 
     User findByEmail(String email);
 
+    User findByUsernameOrEmail(String usernameOrEmail);
+
     void deactivate(Long id);
 
     User reactivate(Long id);
