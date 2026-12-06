@@ -1,4 +1,4 @@
-package sk.upjs.ics.player;
+package sk.upjs.ics.service;
 
 import sk.upjs.ics.DAO.postgresqlDAO.JamendoImportDAO;
 import sk.upjs.ics.api.JamendoClient;

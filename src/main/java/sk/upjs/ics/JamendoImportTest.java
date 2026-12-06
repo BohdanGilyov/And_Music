@@ -1,7 +1,7 @@
 package sk.upjs.ics;
 
 import sk.upjs.ics.api.JamendoTrack;
-import sk.upjs.ics.player.MusicService;
+import sk.upjs.ics.service.MusicService;
 import java.util.List;
 
 public class JamendoImportTest {

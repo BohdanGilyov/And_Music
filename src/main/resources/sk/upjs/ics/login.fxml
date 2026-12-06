@@ -9,80 +9,29 @@
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.layout.VBox?>
 
-<AnchorPane xmlns="http://javafx.com/javafx/21"
-            xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="sk.upjs.ics.controller.LoginController"
-            prefWidth="600.0"
-            prefHeight="450.0"
-            style="-fx-background-color: #121218;">
+<AnchorPane prefHeight="450.0" prefWidth="685.0" style="-fx-background-color: #121218;" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="sk.upjs.ics.controller.LoginController">
 
-    <VBox alignment="CENTER"
-          spacing="15.0"
-          prefWidth="320.0"
-          AnchorPane.leftAnchor="140.0"
-          AnchorPane.rightAnchor="140.0"
-          AnchorPane.topAnchor="40.0"
-          AnchorPane.bottomAnchor="40.0">
+    <VBox alignment="CENTER" prefWidth="320.0" spacing="15.0" AnchorPane.bottomAnchor="40.0" AnchorPane.leftAnchor="140.0" AnchorPane.rightAnchor="140.0" AnchorPane.topAnchor="40.0">
 
         <padding>
-            <Insets top="20.0" right="20.0"
-                    bottom="20.0" left="20.0"/>
+            <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
         </padding>
 
-        <Label text="&amp;Music"
-               style="-fx-font-size: 30px;
-                      -fx-font-weight: bold;
-                      -fx-text-fill: #A78BFA;"/>
+        <Label style="-fx-font-size: 30px;                       -fx-font-weight: bold;                       -fx-text-fill: #A78BFA;" text="&amp;Music" />
 
-        <Label text="Welcome back"
-               style="-fx-font-size: 22px;
-                      -fx-font-weight: bold;
-                      -fx-text-fill: white;"/>
+        <Label style="-fx-font-size: 22px;                       -fx-font-weight: bold;                       -fx-text-fill: white;" text="Welcome back" />
 
-        <Label text="Sign in to continue listening"
-               style="-fx-font-size: 13px;
-                      -fx-text-fill: #A1A1AA;"/>
+        <Label style="-fx-font-size: 13px;                       -fx-text-fill: #A1A1AA;" text="Sign in to continue listening" />
 
-        <TextField fx:id="usernameField"
-                   promptText="Username or email"
-                   prefHeight="42.0"
-                   maxWidth="280.0"
-                   style="-fx-background-color: #252530;
-                          -fx-text-fill: white;
-                          -fx-prompt-text-fill: #888899;
-                          -fx-background-radius: 8px;"/>
+        <TextField fx:id="usernameField" maxWidth="280.0" prefHeight="42.0" promptText="Username or email" style="-fx-background-color: #252530;                           -fx-text-fill: white;                           -fx-prompt-text-fill: #888899;                           -fx-background-radius: 8px;" />
 
-        <PasswordField fx:id="passwordField"
-                       promptText="Password"
-                       prefHeight="42.0"
-                       maxWidth="280.0"
-                       style="-fx-background-color: #252530;
-                              -fx-text-fill: white;
-                              -fx-prompt-text-fill: #888899;
-                              -fx-background-radius: 8px;"/>
+        <PasswordField fx:id="passwordField" maxWidth="280.0" prefHeight="42.0" promptText="Password" style="-fx-background-color: #252530;                               -fx-text-fill: white;                               -fx-prompt-text-fill: #888899;                               -fx-background-radius: 8px;" />
 
-        <Label fx:id="errorLabel"
-               text=""
-               wrapText="true"
-               style="-fx-text-fill: #F87171;
-                      -fx-font-size: 12px;"/>
+        <Label fx:id="errorLabel" style="-fx-text-fill: #F87171;                       -fx-font-size: 12px;" text="" wrapText="true" />
 
-        <Button text="Login"
-                fx:id="loginButton"
-                onAction="#handleLogin"
-                prefHeight="42.0"
-                maxWidth="280.0"
-                style="-fx-background-color: #8B5CF6;
-                       -fx-text-fill: white;
-                       -fx-font-size: 14px;
-                       -fx-font-weight: bold;
-                       -fx-background-radius: 8px;
-                       -fx-cursor: hand;"/>
+        <Button fx:id="loginButton" maxWidth="280.0" onAction="#handleLogin" prefHeight="42.0" style="-fx-background-color: #8B5CF6;                        -fx-text-fill: white;                        -fx-font-size: 14px;                        -fx-font-weight: bold;                        -fx-background-radius: 8px;                        -fx-cursor: hand;" text="Login" />
 
-        <Hyperlink text="Don't have an account? Register"
-                   fx:id="registerLink"
-                   onAction="#handleRegister"
-                   style="-fx-text-fill: #C4B5FD;"/>
+        <Hyperlink fx:id="registerLink" onAction="#handleRegister" style="-fx-text-fill: #C4B5FD;" text="Don't have an account? Register" />
 
     </VBox>
 

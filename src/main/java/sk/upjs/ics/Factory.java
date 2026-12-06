@@ -3,8 +3,8 @@ package sk.upjs.ics;
 import sk.upjs.ics.DAO.*;
 import sk.upjs.ics.DAO.postgresqlDAO.*;
 import sk.upjs.ics.api.JamendoClient;
-import sk.upjs.ics.player.MusicService;
-import sk.upjs.ics.player.UserService;
+import sk.upjs.ics.service.MusicService;
+import sk.upjs.ics.service.UserService;
 import sk.upjs.ics.service.PlaylistService;
 
 public enum Factory {
