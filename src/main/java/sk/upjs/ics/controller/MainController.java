@@ -14,6 +14,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.media.MediaException;
 import javafx.scene.text.Text;
 import javafx.concurrent.Task;
 import javafx.stage.Modality;
@@ -21,6 +22,7 @@ import javafx.stage.Stage;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.api.JamendoTrack;
 import sk.upjs.ics.model.User;
+import sk.upjs.ics.player.AudioPlayer;
 import sk.upjs.ics.service.MusicService;
 
 import java.io.IOException;
@@ -53,7 +55,25 @@ public class MainController {
     @FXML
     private VBox searchResultsContainer;
 
+    @FXML
+    private Label currentTrackTitleLabel;
+
+    @FXML
+    private Label currentTrackArtistLabel;
+
     private Task<List<JamendoTrack>> activeSearchTask;
+    private final AudioPlayer audioPlayer = new AudioPlayer();
+
+    @FXML
+    private void initialize() {
+        audioPlayer.setErrorHandler(error -> {
+            currentTrackTitleLabel.setText("Playback failed");
+            currentTrackArtistLabel.setText(error.getMessage() == null
+                    ? "The track could not be played."
+                    : error.getMessage());
+            searchStatusLabel.setText("Playback failed: " + currentTrackArtistLabel.getText());
+        });
+    }
 
     public void setUser(User user) {
         this.user = Objects.requireNonNull(user, "user");
@@ -238,12 +258,35 @@ public class MainController {
         Label durationLabel = new Label(formatDuration(track.duration()));
         durationLabel.setStyle("-fx-text-fill: #b6b6c2; -fx-font-size: 12px;");
 
-        HBox row = new HBox(12.0, trackDetails, spacer, durationLabel);
+        Button playButton = new Button("Play");
+        playButton.setDisable(track.audio() == null || track.audio().isBlank());
+        playButton.setStyle("-fx-background-color: #8b5cf6; -fx-text-fill: white;"
+                + "-fx-font-weight: bold; -fx-background-radius: 16; -fx-cursor: hand;");
+        playButton.setOnAction(event -> playTrack(track));
+
+        HBox row = new HBox(12.0, trackDetails, spacer, durationLabel, playButton);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setStyle("-fx-background-color: #191920; -fx-background-radius: 10;"
                 + "-fx-border-color: #292932; -fx-border-radius: 10;");
         row.setPadding(new Insets(12.0, 16.0, 12.0, 16.0));
         return row;
+    }
+
+    private void playTrack(JamendoTrack track) {
+        String title = displayValue(track.name(), "Untitled track");
+        String artist = displayValue(track.artistName(), "Unknown artist");
+
+        try {
+            audioPlayer.play(track.audio());
+            currentTrackTitleLabel.setText(title);
+            currentTrackArtistLabel.setText(artist);
+            searchStatusLabel.setText("Playing: " + title);
+        } catch (IllegalArgumentException | IllegalStateException | MediaException e) {
+            currentTrackTitleLabel.setText("Playback failed");
+            currentTrackArtistLabel.setText(
+                    e.getMessage() == null ? "The track could not be played." : e.getMessage());
+            searchStatusLabel.setText("Playback failed: " + currentTrackArtistLabel.getText());
+        }
     }
 
     private String displayValue(String value, String fallback) {

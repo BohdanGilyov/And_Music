@@ -121,8 +121,8 @@
                 <Insets bottom="14.0" left="24.0" right="24.0" top="14.0" />
             </padding>
             <VBox spacing="4.0">
-                <Label style="-fx-text-fill: #e4e4e7; -fx-font-size: 13px; -fx-font-weight: bold;" text="Nothing is playing" />
-                <Label style="-fx-text-fill: #858591; -fx-font-size: 11px;" text="Choose a track to start listening" />
+                <Label fx:id="currentTrackTitleLabel" style="-fx-text-fill: #e4e4e7; -fx-font-size: 13px; -fx-font-weight: bold;" text="Nothing is playing" />
+                <Label fx:id="currentTrackArtistLabel" style="-fx-text-fill: #858591; -fx-font-size: 11px;" text="Choose a track to start listening" />
             </VBox>
             <Region HBox.hgrow="ALWAYS" />
             <Label style="-fx-text-fill: #777783; -fx-font-size: 12px;" text="PLAYER" />
