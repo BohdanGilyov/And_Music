@@ -4,99 +4,72 @@ import sk.upjs.ics.DAO.PlaylistDAO;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.Playlist;
 import sk.upjs.ics.model.Song;
-
 import java.util.List;
-import java.util.Objects;
 
 public class PlaylistService {
-
     private final PlaylistDAO playlistDAO = Factory.INSTANCE.getPlaylistDAO();
+    private final UserService userService = Factory.INSTANCE.getUserService();
+    private final SongService songService = Factory.INSTANCE.getSongService();
 
     public List<Playlist> getUserPlaylists(long userId) {
-        requireValidUserId(userId);
+        userService.requireActiveUser(userId);
         return playlistDAO.findByUserId(userId);
     }
-
-    public List<Song> getPlaylistSongs(long userId, long playlistId) {
-        Playlist playlist = requireOwnedPlaylist(userId, playlistId);
-        return playlistDAO.findSongs(playlist.getId());
+    public List<Playlist> getPublicPlaylists() { return playlistDAO.findPublicPlaylists(); }
+    public List<Playlist> searchPlaylists(String name) {
+        return name == null || name.isBlank() ? List.of() : playlistDAO.findByName(name.trim());
     }
-
+    public List<Song> getPlaylistSongs(long userId, long playlistId) {
+        userService.requireActiveUser(userId);
+        Playlist playlist = playlistDAO.findById(playlistId);
+        if (playlist == null || (!playlist.isPublic() && playlist.getUserId() != userId)) {
+            throw new IllegalArgumentException("Playlist is not available.");
+        }
+        return playlistDAO.findSongs(playlistId).stream()
+                .filter(song -> playlist.getUserId() == userId
+                        ? songService.canAccessSong(userId, song) : song.isPublic()).toList();
+    }
     public Playlist createPlaylist(long userId, String name) {
-        requireValidUserId(userId);
-        String normalizedName = validateName(name);
-
+        userService.requireActiveUser(userId);
         Playlist playlist = new Playlist();
         playlist.setUserId(userId);
-        playlist.setName(normalizedName);
+        playlist.setName(validateName(name));
         playlist.setPublic(false);
         playlistDAO.create(playlist);
-
-        if (playlist.getId() == null) {
-            throw new UnsupportedOperationException(
-                    "PlaylistDAO.create must persist the playlist and set its generated ID.");
-        }
-
-        Playlist persisted = playlistDAO.findById(playlist.getId());
-        if (persisted == null || persisted.getUserId() != userId) {
-            throw new IllegalStateException("Could not verify the created playlist.");
-        }
-        return persisted;
+        return playlist;
     }
-
     public Playlist updatePlaylist(long userId, long playlistId, String name, boolean isPublic) {
         Playlist playlist = requireOwnedPlaylist(userId, playlistId);
         playlist.setName(validateName(name));
         playlist.setPublic(isPublic);
         playlistDAO.update(playlist);
-
-        Playlist persisted = playlistDAO.findById(playlistId);
-        if (persisted == null || persisted.getUserId() != userId
-                || !Objects.equals(persisted.getName(), playlist.getName())
-                || persisted.isPublic() != isPublic) {
-            throw new IllegalStateException("Could not verify the updated playlist.");
-        }
-        return persisted;
+        return playlist;
     }
-
     public void deletePlaylist(long userId, long playlistId) {
         requireOwnedPlaylist(userId, playlistId);
         playlistDAO.delete(playlistId);
-
-        boolean stillOwnedByUser = playlistDAO.findByUserId(userId).stream()
-                .anyMatch(playlist -> Objects.equals(playlist.getId(), playlistId));
-        if (stillOwnedByUser || playlistDAO.findById(playlistId) != null) {
-            throw new IllegalStateException("Playlist was not deleted.");
-        }
     }
-
+    public void addSong(long userId, long playlistId, long songId) {
+        requireOwnedPlaylist(userId, playlistId);
+        songService.getSongById(userId, songId);
+        playlistDAO.addSong(playlistId, songId);
+    }
+    public void removeSong(long userId, long playlistId, long songId) {
+        requireOwnedPlaylist(userId, playlistId);
+        playlistDAO.removeSong(playlistId, songId);
+    }
     private Playlist requireOwnedPlaylist(long userId, long playlistId) {
-        requireValidUserId(userId);
-        if (playlistId <= 0) {
-            throw new IllegalArgumentException("Invalid playlist ID.");
+        userService.requireActiveUser(userId);
+        Playlist playlist = playlistDAO.findById(playlistId);
+        if (playlist == null || playlist.getUserId() != userId) {
+            throw new IllegalArgumentException("Playlist not found for the current user.");
         }
-
-        return playlistDAO.findByUserId(userId).stream()
-                .filter(playlist -> Objects.equals(playlist.getId(), playlistId))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Playlist not found for the current user."));
+        return playlist;
     }
-
-    private void requireValidUserId(long userId) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("A saved user account is required.");
-        }
-    }
-
     private String validateName(String name) {
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Playlist name must not be empty.");
+        if (name == null || name.isBlank() || name.trim().length() > 150) {
+            throw new IllegalArgumentException("Invalid playlist name.");
         }
-        String normalizedName = name.trim();
-        if (normalizedName.length() > 150) {
-            throw new IllegalArgumentException("Playlist name must be 150 characters or fewer.");
-        }
-        return normalizedName;
+        return name.trim();
     }
 }

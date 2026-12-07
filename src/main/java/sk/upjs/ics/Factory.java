@@ -25,6 +25,8 @@ public enum Factory {
     private AlbumService albumService;
     private ArtistService artistService;
     private SongService songService;
+    private FavoriteSongService favoriteSongService;
+    private PlaybackHistoryService playbackHistoryService;
     private RegisterService registerService;
 
     public synchronized AlbumDAO getAlbumDAO() {
@@ -152,4 +154,18 @@ public enum Factory {
         }
         return registerService;
     }
+    public synchronized FavoriteSongService getFavoriteSongService() {
+        if (favoriteSongService == null) {
+            favoriteSongService = new FavoriteSongService();
+        }
+        return favoriteSongService;
+    }
+
+    public synchronized PlaybackHistoryService getPlaybackHistoryService() {
+        if (playbackHistoryService == null) {
+            playbackHistoryService = new PlaybackHistoryService();
+        }
+        return playbackHistoryService;
+    }
+
 }
