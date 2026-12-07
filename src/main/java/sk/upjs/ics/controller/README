@@ -1,0 +1,605 @@
+Main Controller
+
+Стан	              Повідомлення
+Пошук виконується	  Loading...
+Виникла помилка	      Could not load search results.
+Нічого не знайдено	  No results found.
+Пошук успішний	      Повідомлення приховується, відображаються результати
+
+Для помилок можна буде змінювати колір тексту, а для завантаження — додати ProgressIndicator
+
+Давай розберемо цей метод по блоках. Він уже робить більше, ніж просто запускає пошук: тут є **асинхронне виконання, скасування попереднього пошуку, обробка результатів і помилок**.
+
+Головна ідея: користувач вводить назву пісні або виконавця, натискає Search, а програма шукає музику через `MusicService`, не блокуючи JavaFX-інтерфейс.
+
+## **1. Загальна схема роботи**
+
+```
+Користувач натискає Search
+           |
+           v
+Перевіряємо, чи введено запит
+           |
+           v
+Скасовуємо попередній пошук
+           |
+           v
+Очищаємо старі результати
+           |
+           v
+Показуємо "Searching..."
+           |
+           v
+Отримуємо MusicService через Factory
+           |
+           v
+Створюємо Task для пошуку
+           |
+           v
+Запускаємо Task в окремому потоці
+           |
+           v
+     Результат пошуку
+       /     |      \
+      v      v       v
+  Успіх   Помилка  Скасування
+```
+
+Тепер розглянемо кожен блок.
+
+## **2. Отримання запиту користувача**
+
+```
+String query = searchField.getText().trim();
+```
+
+- `searchField` — поле введення у твоєму FXML.
+- `getText()` — отримує текст, який ввів користувач.
+- `trim()` — прибирає пробіли на початку та в кінці.
+
+Наприклад, користувач ввів:
+
+```
+   Queen
+```
+
+Після `trim()` отримаємо:
+
+```
+Queen
+```
+
+Це потрібно, щоб випадкові пробіли не заважали пошуку.
+
+### **Перевірка порожнього запиту**
+
+```
+if (query.isEmpty()) {
+    searchResultsContainer.getChildren().clear();
+    searchStatusLabel.setText("Please enter a song or artist name.");
+    return;
+}
+```
+
+Тут перевіряємо, чи користувач нічого не ввів.
+
+Якщо поле порожнє:
+
+1. Видаляємо старі результати.
+2. Показуємо повідомлення.
+3. `return` завершує виконання методу.
+
+**Чому тут потрібен&#x20;**`return`**?**
+
+Щоб програма не продовжувала пошук із порожнім запитом.
+
+## **3. Скасування попереднього пошуку**
+
+```
+if (activeSearchTask != null && activeSearchTask.isRunning()) {
+    activeSearchTask.cancel();
+}
+
+activeSearchTask = null;
+```
+
+Цей блок потрібен, якщо користувач запускає новий пошук, поки попередній ще виконується.
+
+Наприклад:
+
+1. Користувач шукає `Queen`.
+2. Пошук ще не завершився.
+3. Користувач вводить `Metallica` і знову натискає Search.
+4. Програма намагається скасувати пошук `Queen`.
+
+### **Що означають умови?**
+
+```
+activeSearchTask != null
+```
+
+Перевіряє, чи існує попередня задача.
+
+```
+activeSearchTask.isRunning()
+```
+
+Перевіряє, чи вона ще виконується.
+
+```
+activeSearchTask.cancel();
+```
+
+Просить JavaFX скасувати задачу.
+
+`activeSearchTask = null` очищує посилання на попередню задачу.
+
+Зверни увагу: `cancel()` не гарантує, що мережевий запит фізично припиниться. Це залежить від того, як реалізований `MusicService`. Але JavaFX Task отримає сигнал скасування.
+
+## **4. Підготовка інтерфейсу до нового пошуку**
+
+```
+searchResultsContainer.getChildren().clear();
+
+searchStatusLabel.setText("Searching...");
+searchButton.setDisable(true);
+```
+
+Тут ми змінюємо UI перед початком пошуку.
+
+| Код                       | Що робить                             |
+| ------------------------- | ------------------------------------- |
+| `getChildren().clear()`   | Видаляє старі результати              |
+| `setText("Searching...")` | Показує повідомлення про завантаження |
+| `setDisable(true)`        | Тимчасово вимикає кнопку Search       |
+
+Чому вимикаємо кнопку?
+
+Щоб користувач випадково не запускав багато однакових пошуків.
+
+Однак у твоєму коді є важливий нюанс: кнопка вимикається до отримання `MusicService`. Якщо його отримання завершиться помилкою, ти вручну повертаєш кнопку в активний стан у `catch`.
+
+## **5. Отримання MusicService через Factory**
+
+```
+final MusicService musicService;
+
+try {
+    musicService = Factory.INSTANCE.getMusicService();
+} catch (IllegalStateException e) {
+    searchStatusLabel.setText("Search is unavailable: " + e.getMessage());
+    searchButton.setDisable(false);
+    return;
+}
+```
+
+Це блок, який отримує сервіс, що відповідає за пошук музики.
+
+### **Що таке Factory?**
+
+У вашому проєкті `Factory` — це клас, який надає потрібні об'єкти.
+
+Замість того, щоб створювати сервіс безпосередньо в контролері:
+
+```
+MusicService musicService = new MusicService();
+```
+
+ми отримуємо його через:
+
+```
+Factory.INSTANCE.getMusicService();
+```
+
+Це дозволяє централізовано керувати створенням сервісів.
+
+### **Що означає&#x20;**`final`**?**
+
+```
+final MusicService musicService;
+```
+
+Змінну можна присвоїти лише один раз.
+
+Після того як сервіс отримано, ми не зможемо випадково замінити його іншим об'єктом.
+
+### **Навіщо потрібен try-catch?**
+
+Якщо `Factory` не може надати сервіс, наприклад через проблеми з конфігурацією, виникне `IllegalStateException`.
+
+У такому випадку:
+
+- показуємо повідомлення;
+- знову активуємо кнопку;
+- завершуємо метод через `return`.
+
+## **6. Створення Task — самої задачі пошуку**
+
+```
+Task<List<JamendoTrack>> searchTask = new Task<>() {
+    @Override
+    protected List<JamendoTrack> call() throws Exception {
+        return musicService.search(query);
+    }
+};
+```
+
+Це один із найважливіших блоків.
+
+`Task` — клас JavaFX для виконання роботи у фоновому потоці.
+
+### **Що означає&#x20;**`Task<List<JamendoTrack>>`**?**
+
+Розберімо тип:
+
+- `Task` — задача, яку можна виконувати у фоновому потоці.
+- `List<JamendoTrack>` — результатом задачі буде список музичних треків.
+- `JamendoTrack` — клас, який описує один трек із Jamendo.
+
+Наприклад, результат пошуку може бути таким:
+
+```
+List<JamendoTrack>
+    ├── JamendoTrack (Queen)
+    ├── JamendoTrack (Queen - Another One Bites the Dust)
+    └── JamendoTrack (Queen - Bohemian Rhapsody)
+```
+
+### **Що робить метод&#x20;**`call()`**?**
+
+```
+@Override
+protected List<JamendoTrack> call() throws Exception {
+    return musicService.search(query);
+}
+```
+
+Саме тут відбувається пошук.
+
+`musicService.search(query)` звертається до сервісу, передає йому запит і повертає список знайдених треків.
+
+Наприклад:
+
+```
+musicService.search("Queen");
+```
+
+Повертає список треків, які відповідають запиту.
+
+`throws Exception` означає, що метод може завершитися помилкою, наприклад через проблеми з мережею.
+
+**Важливо:** `call()` виконується не в JavaFX Application Thread, а в окремому потоці. Тому мережевий запит не повинен заморожувати інтерфейс.
+
+## **7. Збереження активної задачі**
+
+```
+activeSearchTask = searchTask;
+```
+
+Тепер контролер знає, яка задача зараз виконується.
+
+Це потрібно для двох речей:
+
+1. Можна скасувати її, коли користувач запустить новий пошук.
+2. Можна перевірити, чи результат належить саме останньому пошуку.
+
+Наприклад:
+
+```
+activeSearchTask → пошук Queen
+```
+
+Після нового пошуку:
+
+```
+activeSearchTask → пошук Metallica
+```
+
+## **8. Обробка успішного пошуку — setOnSucceeded**
+
+```
+searchTask.setOnSucceeded(event -> {
+    if (activeSearchTask != searchTask) {
+        return;
+    }
+
+    List<JamendoTrack> tracks = searchTask.getValue();
+
+    if (tracks.isEmpty()) {
+        searchStatusLabel.setText("No tracks found.");
+    } else {
+        searchStatusLabel.setText("Found " + tracks.size() + " tracks.");
+
+        tracks.forEach(track ->
+                searchResultsContainer.getChildren().add(createTrackRow(track)));
+    }
+
+    searchButton.setDisable(false);
+    activeSearchTask = null;
+});
+```
+
+Цей блок виконується, коли задача успішно завершилася.
+
+### **Перевірка актуальності задачі**
+
+```
+if (activeSearchTask != searchTask) {
+    return;
+}
+```
+
+Це захист від застарілих результатів.
+
+Уявімо ситуацію:
+
+1. Запустили пошук `Queen`.
+2. Запустили пошук `Metallica`.
+3. Старий пошук `Queen` завершився пізніше.
+
+Ми не хочемо, щоб результати `Queen` з'явилися після результатів `Metallica`.
+
+Тому перевіряємо, чи поточна задача все ще є активною.
+
+Якщо ні — ігноруємо її результат.
+
+### **Отримання результату**
+
+```
+List<JamendoTrack> tracks = searchTask.getValue();
+```
+
+`getValue()` повертає результат, який метод `call()` отримав від `musicService.search(query)`.
+
+### **Перевірка порожнього списку**
+
+```
+if (tracks.isEmpty()) {
+    searchStatusLabel.setText("No tracks found.");
+}
+```
+
+Якщо список порожній, повідомляємо користувача, що нічого не знайдено.
+
+### **Відображення результатів**
+
+```
+tracks.forEach(track ->
+        searchResultsContainer.getChildren().add(createTrackRow(track)));
+```
+
+Цей рядок додає кожен знайдений трек у контейнер результатів.
+
+Розберімо:
+
+- `tracks.forEach(...)` — проходить по кожному треку.
+- `createTrackRow(track)` — створює UI-елемент для одного треку.
+- `getChildren().add(...)` — додає цей елемент у контейнер.
+
+Наприклад, якщо знайдено 5 треків, метод `createTrackRow()` буде викликаний 5 разів.
+
+Тут передбачається, що `createTrackRow()` створює JavaFX-компонент, наприклад `HBox`, який містить назву, виконавця та кнопку Play.
+
+### **Завершення пошуку**
+
+```
+searchButton.setDisable(false);
+activeSearchTask = null;
+```
+
+Після завершення пошуку:
+
+- кнопка Search знову стає активною;
+- посилання на завершену задачу очищується.
+
+## **9. Обробка помилки — setOnFailed**
+
+```
+searchTask.setOnFailed(event -> {
+    if (activeSearchTask != searchTask) {
+        return;
+    }
+
+    Throwable error = searchTask.getException();
+
+    String detail = error == null || error.getMessage() == null
+            ? "Unknown error"
+            : error.getMessage();
+
+    searchStatusLabel.setText("Search failed: " + detail);
+    searchButton.setDisable(false);
+    activeSearchTask = null;
+});
+```
+
+Цей блок виконується, якщо задача завершилася з помилкою.
+
+Наприклад:
+
+- немає підключення до інтернету;
+- Jamendo API недоступне;
+- сервіс отримав некоректну відповідь;
+- виникла помилка під час обробки результату.
+
+### **Отримання помилки**
+
+```
+Throwable error = searchTask.getException();
+```
+
+Отримуємо виняток, який виник у `call()`.
+
+### **Формування повідомлення**
+
+```
+String detail = error == null || error.getMessage() == null
+        ? "Unknown error"
+        : error.getMessage();
+```
+
+Тут використовується тернарний оператор.
+
+Його можна прочитати так:
+
+> Якщо помилки немає або вона не має повідомлення — використовуємо `"Unknown error"`. Інакше показуємо повідомлення помилки.
+
+Наприклад:
+
+```
+Search failed: Connection timed out
+```
+
+Після цього знову активуємо кнопку та очищуємо активну задачу.
+
+## **10. Обробка скасування — setOnCancelled**
+
+```
+searchTask.setOnCancelled(event -> {
+    if (activeSearchTask == searchTask) {
+        searchStatusLabel.setText("Search cancelled.");
+        searchButton.setDisable(false);
+        activeSearchTask = null;
+    }
+});
+```
+
+Цей блок виконується, коли задачу скасовано.
+
+Але зверни увагу на перевірку:
+
+```
+if (activeSearchTask == searchTask)
+```
+
+Якщо користувач уже запустив новий пошук, старий не повинен змінювати його повідомлення або активувати кнопку передчасно.
+
+Це ще один захист від конфлікту між різними пошуками.
+
+## **11. Запуск задачі в окремому потоці**
+
+```
+Thread searchThread = new Thread(searchTask, "jamendo-search");
+
+searchThread.setDaemon(true);
+
+searchThread.start();
+```
+
+Ми створили задачу, але вона ще не виконується.
+
+Щоб запустити її, створюємо окремий потік.
+
+### **Створення потоку**
+
+```
+Thread searchThread = new Thread(searchTask, "jamendo-search");
+```
+
+- `searchTask` — задача, яку буде виконувати потік.
+- `"jamendo-search"` — ім'я потоку. Воно допомагає розпізнавати його під час налагодження.
+
+### **daemon**
+
+```
+searchThread.setDaemon(true);
+```
+
+Daemon-потік не заважає завершенню програми.
+
+Якщо JavaFX-застосунок закриється, цей потік не буде утримувати JVM від завершення.
+
+### **Запуск**
+
+```
+searchThread.start();
+```
+
+Саме цей виклик запускає задачу.
+
+Після цього JavaFX виконає `call()` у фоновому потоці, а коли задача завершиться — викличе один із обробників:
+
+- `setOnSucceeded`
+- `setOnFailed`
+- `setOnCancelled`
+
+## **12. Чому ми можемо змінювати UI всередині обробників?**
+
+Це важливий момент JavaFX.
+
+Метод `call()` виконується у фоновому потоці. Але обробники:
+
+```
+setOnSucceeded(...)
+setOnFailed(...)
+setOnCancelled(...)
+```
+
+викликаються на JavaFX Application Thread.
+
+Тому всередині них можна безпечно змінювати інтерфейс:
+
+```
+searchStatusLabel.setText("No tracks found.");
+```
+
+або додавати елементи:
+
+```
+searchResultsContainer.getChildren().add(...);
+```
+
+Якби ми спробували змінити UI безпосередньо всередині `call()`, JavaFX міг би викинути помилку через доступ до UI з неправильного потоку.
+
+## **13. Як пов'язані всі ці частини**
+
+Уяви, що твій `MainController` — це координатор пошуку.
+
+| Компонент          | Його відповідальність                   |
+| ------------------ | --------------------------------------- |
+| `MainController`   | Реагує на натискання Search та керує UI |
+| `Factory`          | Надає `MusicService`                    |
+| `MusicService`     | Виконує пошук музики                    |
+| `Task`             | Виконує пошук у фоновому потоці         |
+| `JamendoTrack`     | Модель знайденого треку                 |
+| `createTrackRow()` | Створює візуальне представлення треку   |
+
+Тобто контролер не повинен самостійно виконувати HTTP-запит або обробляти JSON. Це робота сервісу.
+
+## **14. Що варто перевірити у твоєму коді**
+
+Є три моменти, які я б перевірив перед подальшою роботою.
+
+**1. Оголошення&#x20;**`activeSearchTask`
+
+Воно має бути на рівні класу `MainController`, а не всередині `handleSearch()`:
+
+```
+private Task<List<JamendoTrack>> activeSearchTask;
+```
+
+Так контролер може зберігати посилання на поточну задачу між викликами методу.
+
+**2. Імпорти**
+
+Для цього коду потрібні:
+
+```
+import javafx.concurrent.Task;
+import java.util.List;
+```
+
+**3. Реакція на скасування**
+
+Якщо `MusicService.search()` використовує звичайний HTTP-запит, скасування `Task` може не зупинити сам запит. Тому перевірка `activeSearchTask != searchTask` особливо важлива: вона захищає інтерфейс від застарілих результатів.
+
+### **Найголовніше, що варто запам'ятати**
+
+У твоєму методі є три різні рівні:
+
+1. **Контролер** — отримує запит користувача та керує інтерфейсом.
+2. **Task** — виконує пошук у фоновому потоці.
+3. **MusicService** — знає, як саме отримати музику.
+
+Це хороший підхід для JavaFX, оскільки пошук не блокує інтерфейс, а контролер не бере на себе відповідальність за роботу із зовнішнім API.
+
+Якщо хочеш, наступним кроком можемо детально розібрати `createTrackRow(track)`, адже саме цей метод відповідає за те, як знайдені пісні відображатимуться у твоєму UI.

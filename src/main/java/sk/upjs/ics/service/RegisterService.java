@@ -11,7 +11,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 
-public class AuthService {
+public class RegisterService {
 
     private static final String PASSWORD_HASH_ALGORITHM = "pbkdf2-sha256";
     private static final int MIN_PASSWORD_HASH_ITERATIONS = 100_000;

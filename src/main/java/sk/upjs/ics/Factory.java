@@ -5,7 +5,7 @@ import sk.upjs.ics.DAO.postgresqlDAO.*;
 import sk.upjs.ics.api.JamendoClient;
 import sk.upjs.ics.service.AlbumService;
 import sk.upjs.ics.service.ArtistService;
-import sk.upjs.ics.service.AuthService;
+import sk.upjs.ics.service.RegisterService;
 import sk.upjs.ics.service.MusicService;
 import sk.upjs.ics.service.PlaylistService;
 import sk.upjs.ics.service.SongService;
@@ -27,7 +27,7 @@ public enum Factory {
     private AlbumService albumService;
     private ArtistService artistService;
     private SongService songService;
-    private AuthService authService;
+    private RegisterService registerService;
 
     public synchronized AlbumDAO getAlbumDAO() {
         if (albumDAO == null) {
@@ -120,10 +120,10 @@ public enum Factory {
         return songService;
     }
 
-    public synchronized AuthService getAuthService() {
-        if (authService == null) {
-            authService = new AuthService();
+    public synchronized RegisterService getAuthService() {
+        if (registerService == null) {
+            registerService = new RegisterService();
         }
-        return authService;
+        return registerService;
     }
 }
