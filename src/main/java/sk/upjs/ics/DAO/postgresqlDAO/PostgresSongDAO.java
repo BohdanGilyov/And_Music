@@ -1,65 +1,137 @@
 package sk.upjs.ics.DAO.postgresqlDAO;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import sk.upjs.ics.DatabaseConnection;
 import sk.upjs.ics.DAO.SongDAO;
 import sk.upjs.ics.model.Song;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 public class PostgresSongDAO implements SongDAO {
-
-    // TODO: implement sql operations using DatabaseConnection.
-
-    @Override
-    public List<Song> search(String query) {
-        throw new UnsupportedOperationException("SongDAO.search is not implemented yet");
-    }
+    private final JdbcTemplate jdbcTemplate = DatabaseConnection.getJdbcTemplate();
 
     @Override
     public Song findById(Long id) {
-        throw new UnsupportedOperationException("SongDAO.findById is not implemented yet");
+        return findOne("SELECT * FROM songs WHERE id = ?", id);
     }
 
     @Override
     public Song findByJamendoId(long jamendoId) {
-        throw new UnsupportedOperationException("SongDAO.findByJamendoId is not implemented yet");
+        return findOne("SELECT * FROM songs WHERE jamendo_id = ?", jamendoId);
     }
 
     @Override
     public List<Song> findAllPublic() {
-        throw new UnsupportedOperationException("SongDAO.findAllPublic is not implemented yet");
+        return jdbcTemplate.query("SELECT * FROM songs WHERE is_public = TRUE ORDER BY title, id", PostgresSongDAO::mapSong);
+    }
+
+    @Override
+    public List<Song> search(String query) {
+        return jdbcTemplate.query("""
+                SELECT s.* FROM songs s
+                JOIN artists a ON a.id = s.artist_id
+                LEFT JOIN albums al ON al.id = s.album_id
+                WHERE s.is_public = TRUE AND (
+                    STRPOS(LOWER(s.title), LOWER(?)) > 0 OR
+                    STRPOS(LOWER(a.name), LOWER(?)) > 0 OR
+                    STRPOS(LOWER(al.title), LOWER(?)) > 0)
+                ORDER BY s.title, s.id
+                """, PostgresSongDAO::mapSong, query, query, query);
     }
 
     @Override
     public List<Song> findByArtist(String artistName) {
-        throw new UnsupportedOperationException("SongDAO.findByArtist is not implemented yet");
+        return jdbcTemplate.query("""
+                SELECT s.* FROM songs s JOIN artists x ON x.id = s.artist_id
+                WHERE s.is_public = TRUE AND STRPOS(LOWER(x.name), LOWER(?)) > 0
+                ORDER BY s.title, s.id
+                """, PostgresSongDAO::mapSong, artistName);
     }
 
     @Override
     public List<Song> findByAlbum(String albumTitle) {
-        throw new UnsupportedOperationException("SongDAO.findByAlbum is not implemented yet");
+        return jdbcTemplate.query("""
+                SELECT s.* FROM songs s JOIN albums x ON x.id = s.album_id
+                WHERE s.is_public = TRUE AND STRPOS(LOWER(x.title), LOWER(?)) > 0
+                ORDER BY s.title, s.id
+                """, PostgresSongDAO::mapSong, albumTitle);
     }
 
     @Override
     public List<Song> findByGenre(String genreName) {
-        throw new UnsupportedOperationException("SongDAO.findByGenre is not implemented yet");
+        return jdbcTemplate.query("""
+                SELECT s.* FROM songs s JOIN genres x ON x.id = s.genre_id
+                WHERE s.is_public = TRUE AND STRPOS(LOWER(x.name), LOWER(?)) > 0
+                ORDER BY s.title, s.id
+                """, PostgresSongDAO::mapSong, genreName);
     }
 
     @Override
     public List<Song> findByMood(String moodName) {
-        throw new UnsupportedOperationException("SongDAO.findByMood is not implemented yet");
+        return jdbcTemplate.query("""
+                SELECT s.* FROM songs s JOIN moods x ON x.id = s.mood_id
+                WHERE s.is_public = TRUE AND STRPOS(LOWER(x.name), LOWER(?)) > 0
+                ORDER BY s.title, s.id
+                """, PostgresSongDAO::mapSong, moodName);
     }
 
     @Override
     public Song create(Song song) {
-        throw new UnsupportedOperationException("SongDAO.create is not implemented yet");
+        return findOne("""
+                INSERT INTO songs (jamendo_id, artist_id, album_id, genre_id, mood_id, title, duration_seconds,
+                    cover_url, local_audio_path, audio_url, license_url, jamendo_page_url, uploaded_by_user_id, is_public)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
+                """, song.getJamendoId(), song.getArtistId(), song.getAlbumId(), song.getGenreId(), song.getMoodId(), song.getTitle(), song.getDurationSeconds(), song.getCoverUrl(), song.getLocalAudioPath(), song.getAudioUrl(), song.getLicenseUrl(), song.getJamendoPageUrl(), song.getUploadedByUserId(), song.isPublic());
     }
 
     @Override
     public Song update(Song song) {
-        throw new UnsupportedOperationException("SongDAO.update is not implemented yet");
+        Song updated = findOne("""
+                UPDATE songs SET jamendo_id = ?, artist_id = ?, album_id = ?, genre_id = ?, mood_id = ?, title = ?, duration_seconds = ?,
+                    cover_url = ?, local_audio_path = ?, audio_url = ?, license_url = ?, jamendo_page_url = ?, uploaded_by_user_id = ?, is_public = ?
+                WHERE id = ? RETURNING *
+                """, song.getJamendoId(), song.getArtistId(), song.getAlbumId(), song.getGenreId(), song.getMoodId(), song.getTitle(), song.getDurationSeconds(), song.getCoverUrl(), song.getLocalAudioPath(), song.getAudioUrl(), song.getLicenseUrl(), song.getJamendoPageUrl(), song.getUploadedByUserId(), song.isPublic(), song.getId());
+        if (updated == null) {
+            throw new IllegalArgumentException("Song not found.");
+        }
+        return updated;
     }
 
     @Override
     public void delete(Long id) {
-        throw new UnsupportedOperationException("SongDAO.delete is not implemented yet");
+        jdbcTemplate.update("DELETE FROM songs WHERE id = ?", id);
     }
+
+    private Song findOne(String sql, Object... args) {
+        List<Song> rows = jdbcTemplate.query(sql, PostgresSongDAO::mapSong, args);
+        if (rows.size() > 1) {
+            throw new IllegalStateException("Multiple song rows match the query.");
+        }
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    static Song mapSong(ResultSet rs, int rowNum) throws SQLException {
+        Song value = new Song();
+        value.setId(rs.getLong("id"));
+        value.setJamendoId(rs.getObject("jamendo_id", Long.class));
+        value.setArtistId(rs.getLong("artist_id"));
+        value.setAlbumId(rs.getObject("album_id", Long.class));
+        value.setGenreId(rs.getObject("genre_id", Long.class));
+        value.setMoodId(rs.getObject("mood_id", Long.class));
+        value.setTitle(rs.getString("title"));
+        value.setDurationSeconds(rs.getObject("duration_seconds", Integer.class));
+        value.setCoverUrl(rs.getString("cover_url"));
+        value.setLocalAudioPath(rs.getString("local_audio_path"));
+        value.setAudioUrl(rs.getString("audio_url"));
+        value.setLicenseUrl(rs.getString("license_url"));
+        value.setJamendoPageUrl(rs.getString("jamendo_page_url"));
+        value.setUploadedByUserId(rs.getObject("uploaded_by_user_id", Long.class));
+        value.setPublic(rs.getBoolean("is_public"));
+        value.setCreatedAt(rs.getObject("created_at", OffsetDateTime.class));
+        value.setUpdatedAt(rs.getObject("updated_at", OffsetDateTime.class));
+        return value;
+    }
+
 }
