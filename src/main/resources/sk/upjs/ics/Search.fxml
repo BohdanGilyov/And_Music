@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<BorderPane minHeight="0.0" minWidth="0.0"
+            style="-fx-background-color: #111116;"
+            xmlns="http://javafx.com/javafx/26"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="sk.upjs.ics.controller.SearchController">
+    <top>
+        <VBox spacing="8.0"
+              style="-fx-background-color: #111116; -fx-border-color: transparent transparent #292932 transparent;">
+            <padding>
+                <Insets bottom="18.0" left="38.0" right="38.0" top="28.0"/>
+            </padding>
+            <Label fx:id="queryLabel"
+                   style="-fx-text-fill: #f4f4f5; -fx-font-size: 26px; -fx-font-weight: bold;"
+                   text="Search results">
+                <font>
+                    <Font name="System Bold" size="26.0"/>
+                </font>
+            </Label>
+            <Label fx:id="searchStatusLabel"
+                   style="-fx-text-fill: #9999a5; -fx-font-size: 13px;"
+                   text="Search Jamendo's catalog."
+                   wrapText="true"/>
+        </VBox>
+    </top>
+
+    <center>
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER"
+                    style="-fx-background: #111116; -fx-background-color: #111116;">
+            <content>
+                <VBox fx:id="searchResultsContainer" spacing="10.0"
+                      style="-fx-background-color: #111116;">
+                    <padding>
+                        <Insets bottom="32.0" left="38.0" right="38.0" top="24.0"/>
+                    </padding>
+                </VBox>
+            </content>
+        </ScrollPane>
+    </center>
+</BorderPane>

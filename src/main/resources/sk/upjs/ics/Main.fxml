@@ -8,6 +8,7 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 <?import javafx.scene.text.Text?>
@@ -20,7 +21,7 @@
             </padding>
             <VBox spacing="12.0">
                 <Label style="-fx-text-fill: #777783; -fx-font-size: 11px; -fx-font-weight: bold;" text="MENU" />
-                <Label style="-fx-background-color: #292431; -fx-background-radius: 8; -fx-text-fill: #c4b5fd; -fx-font-size: 14px; -fx-padding: 10 12;" text="Home" />
+                <Button onAction="#handleHome" style="-fx-background-color: #292431; -fx-background-radius: 8; -fx-text-fill: #c4b5fd; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="Home" />
                 <Label style="-fx-text-fill: #b6b6c2; -fx-font-size: 14px; -fx-padding: 10 12;" text="Discover" />
                 <Button onAction="#handleOpenPlaylists" text="Your Library"
                         style="-fx-background-color: transparent; -fx-text-fill: #b6b6c2; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" />
@@ -48,7 +49,7 @@
             </HBox>
             <HBox alignment="CENTER" maxWidth="680.0" spacing="12.0" HBox.hgrow="ALWAYS">
                 <TextField fx:id="searchField" onAction="#handleSearch" prefHeight="44.0" promptText="What would you like to play?" style="-fx-background-color: #252530;                                   -fx-text-fill: white;                                   -fx-prompt-text-fill: #9999a5;                                   -fx-background-radius: 22;                                   -fx-padding: 0 18;" HBox.hgrow="ALWAYS" />
-                <Button fx:id="searchButton" alignment="CENTER" minWidth="96.0" onAction="#handleSearch" prefHeight="44.0" style="-fx-background-color: #8b5cf6;                                -fx-text-fill: white;                                -fx-font-weight: bold;                                -fx-background-radius: 22;                                -fx-cursor: hand;" text="Search" />
+                <Button alignment="CENTER" minWidth="96.0" onAction="#handleSearch" prefHeight="44.0" style="-fx-background-color: #8b5cf6;                                -fx-text-fill: white;                                -fx-font-weight: bold;                                -fx-background-radius: 22;                                -fx-cursor: hand;" text="Search" />
             </HBox>
             <Region HBox.hgrow="ALWAYS" />
                <Button fx:id="userAvatarButton" alignment="CENTER" contentDisplay="CENTER" maxHeight="44.0" maxWidth="44.0" minHeight="44.0" minWidth="44.0" onAction="#handleOpenUserInfo" prefHeight="44.0" prefWidth="82.0" style="-fx-background-color: #292431; -fx-background-radius: 22; -fx-text-fill: #c4b5fd; -fx-font-size: 14px; -fx-font-weight: bold; -fx-cursor: hand;" text="U" />
@@ -56,15 +57,13 @@
     </top>
 
     <center>
-        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background: #111116; -fx-background-color: #111116;">
-            <content>
-                <VBox spacing="22.0" style="-fx-background-color: #111116;">
-                    <padding>
-                        <Insets bottom="36.0" left="38.0" right="38.0" top="24.0" />
-                    </padding>
-                    <Label fx:id="searchStatusLabel" style="-fx-text-fill: #9999a5; -fx-font-size: 13px;" text="" wrapText="true" />
-                    <VBox fx:id="searchResultsContainer" spacing="10.0" />
-
+        <StackPane fx:id="centerContent">
+            <ScrollPane fx:id="homeContent" fitToWidth="true" hbarPolicy="NEVER" style="-fx-background: #111116; -fx-background-color: #111116;">
+                <content>
+                    <VBox spacing="22.0" style="-fx-background-color: #111116;">
+                        <padding>
+                            <Insets bottom="36.0" left="38.0" right="38.0" top="24.0" />
+                        </padding>
                     <HBox alignment="CENTER_LEFT" spacing="16.0">
                         <VBox spacing="8.0">
                             <Text fx:id="greetingLabel" fill="#f4f4f5" text="Welcome">
@@ -110,9 +109,10 @@
                             <Label style="-fx-text-fill: #9999a5; -fx-font-size: 13px;" text="Your listening history will appear here." wrapText="true" />
                         </VBox>
                     </HBox>
-                </VBox>
-            </content>
-        </ScrollPane>
+                    </VBox>
+                </content>
+            </ScrollPane>
+        </StackPane>
     </center>
 
     <bottom>

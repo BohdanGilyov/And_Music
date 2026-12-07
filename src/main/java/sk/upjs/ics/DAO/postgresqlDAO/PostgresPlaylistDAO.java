@@ -16,7 +16,8 @@ public class PostgresPlaylistDAO implements PlaylistDAO {
 
     @Override
     public List<Playlist> findByUserId(long userId) {
-        return List.of();
+        throw new UnsupportedOperationException(
+                "TODO: PostgresPlaylistDAO.findByUserId is not implemented yet.");
     }
 
     @Override
@@ -46,12 +47,14 @@ public class PostgresPlaylistDAO implements PlaylistDAO {
 
     @Override
     public List<Song> findSongs(long playlistId) {
-        return List.of();
+        throw new UnsupportedOperationException(
+                "TODO: PostgresPlaylistDAO.findSongs is not implemented yet.");
     }
 
     @Override
     public void addSong(long playlistId, long songId) {
-
+        throw new UnsupportedOperationException(
+                "TODO: Insert into playlist_songs and assign the next playlist position.");
     }
 
     @Override

@@ -22,6 +22,26 @@ public class PlaylistService {
         return playlistDAO.findSongs(playlist.getId());
     }
 
+    public void addSongToPlaylist(long userId, long playlistId, long songId) {
+        Playlist playlist = requireOwnedPlaylist(userId, playlistId);
+        if (songId <= 0) {
+            throw new IllegalArgumentException("Invalid song ID.");
+        }
+
+        boolean alreadyAdded = playlistDAO.findSongs(playlistId).stream()
+                .anyMatch(song -> Objects.equals(song.getId(), songId));
+        if (alreadyAdded) {
+            return;
+        }
+
+        playlistDAO.addSong(playlist.getId(), songId);
+        boolean persisted = playlistDAO.findSongs(playlistId).stream()
+                .anyMatch(song -> Objects.equals(song.getId(), songId));
+        if (!persisted) {
+            throw new IllegalStateException("Could not verify the song was added to the playlist.");
+        }
+    }
+
     public Playlist createPlaylist(long userId, String name) {
         requireValidUserId(userId);
         String normalizedName = validateName(name);
