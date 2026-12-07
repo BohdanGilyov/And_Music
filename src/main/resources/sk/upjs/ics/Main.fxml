@@ -22,7 +22,8 @@
                 <Label style="-fx-text-fill: #777783; -fx-font-size: 11px; -fx-font-weight: bold;" text="MENU" />
                 <Label style="-fx-background-color: #292431; -fx-background-radius: 8; -fx-text-fill: #c4b5fd; -fx-font-size: 14px; -fx-padding: 10 12;" text="Home" />
                 <Label style="-fx-text-fill: #b6b6c2; -fx-font-size: 14px; -fx-padding: 10 12;" text="Discover" />
-                <Label style="-fx-text-fill: #b6b6c2; -fx-font-size: 14px; -fx-padding: 10 12;" text="Your Library" />
+                <Button onAction="#handleOpenPlaylists" text="Your Library"
+                        style="-fx-background-color: transparent; -fx-text-fill: #b6b6c2; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" />
             </VBox>
             <VBox spacing="12.0">
                 <Label style="-fx-text-fill: #777783; -fx-font-size: 11px; -fx-font-weight: bold;" text="YOUR COLLECTION" />
@@ -49,6 +50,7 @@
                 <TextField fx:id="searchField" onAction="#handleSearch" prefHeight="44.0" promptText="What would you like to play?" style="-fx-background-color: #252530;                                   -fx-text-fill: white;                                   -fx-prompt-text-fill: #9999a5;                                   -fx-background-radius: 22;                                   -fx-padding: 0 18;" HBox.hgrow="ALWAYS" />
                 <Button fx:id="searchButton" alignment="CENTER" minWidth="96.0" onAction="#handleSearch" prefHeight="44.0" style="-fx-background-color: #8b5cf6;                                -fx-text-fill: white;                                -fx-font-weight: bold;                                -fx-background-radius: 22;                                -fx-cursor: hand;" text="Search" />
             </HBox>
+            <Region HBox.hgrow="ALWAYS" />
                <Button fx:id="userAvatarButton" alignment="CENTER" contentDisplay="CENTER" maxHeight="44.0" maxWidth="44.0" minHeight="44.0" minWidth="44.0" onAction="#handleOpenUserInfo" prefHeight="44.0" prefWidth="82.0" style="-fx-background-color: #292431; -fx-background-radius: 22; -fx-text-fill: #c4b5fd; -fx-font-size: 14px; -fx-font-weight: bold; -fx-cursor: hand;" text="U" />
         </HBox>
     </top>

@@ -107,6 +107,36 @@ public class MainController {
     }
 
     @FXML
+    private void handleOpenPlaylists() {
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/sk/upjs/ics/Playlist.fxml"));
+            Parent playlistView = loader.load();
+            PlaylistController controller = loader.getController();
+            controller.setUser(user);
+
+            Stage playlistStage = new Stage();
+            playlistStage.setTitle("Your playlists - &Music");
+            playlistStage.setScene(new Scene(playlistView));
+            playlistStage.initOwner(userAvatarButton.getScene().getWindow());
+            playlistStage.initModality(Modality.WINDOW_MODAL);
+            playlistStage.show();
+        } catch (IOException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Playlists unavailable");
+            alert.setHeaderText("Could not open your playlists.");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        } catch (RuntimeException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Playlists unavailable");
+            alert.setHeaderText("Could not open your playlists.");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+
+    @FXML
     private void handleSearch() {
         String query = searchField.getText().trim();
 
