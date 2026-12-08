@@ -3,13 +3,7 @@ package sk.upjs.ics;
 import sk.upjs.ics.DAO.*;
 import sk.upjs.ics.DAO.postgresqlDAO.*;
 import sk.upjs.ics.api.JamendoClient;
-import sk.upjs.ics.service.AlbumService;
-import sk.upjs.ics.service.ArtistService;
-import sk.upjs.ics.service.RegisterService;
-import sk.upjs.ics.service.MusicService;
-import sk.upjs.ics.service.PlaylistService;
-import sk.upjs.ics.service.SongService;
-import sk.upjs.ics.service.UserService;
+import sk.upjs.ics.service.*;
 
 public enum Factory {
     INSTANCE;
@@ -19,6 +13,10 @@ public enum Factory {
     private PlaylistDAO playlistDAO;
     private SongDAO songDAO;
     private UserDAO userDAO;
+    private GenreDAO genreDAO;
+    private MoodDAO moodDAO;
+    private FavoriteSongDAO favoriteSongDAO;
+    private PlaybackHistoryDAO playbackHistoryDAO;
     private JamendoClient jamendoClient;
     private JamendoImportDAO jamendoImportDAO;
     private MusicService musicService;
@@ -27,6 +25,8 @@ public enum Factory {
     private AlbumService albumService;
     private ArtistService artistService;
     private SongService songService;
+    private FavoriteSongService favoriteSongService;
+    private PlaybackHistoryService playbackHistoryService;
     private RegisterService registerService;
 
     public synchronized AlbumDAO getAlbumDAO() {
@@ -62,6 +62,34 @@ public enum Factory {
             userDAO = new PostgresUserDAO();
         }
         return userDAO;
+    }
+
+    public synchronized GenreDAO getGenreDAO() {
+        if (genreDAO == null) {
+            genreDAO = new PostgresGenreDAO();
+        }
+        return genreDAO;
+    }
+
+    public synchronized MoodDAO getMoodDAO() {
+        if (moodDAO == null) {
+            moodDAO = new PostgresMoodDAO();
+        }
+        return moodDAO;
+    }
+
+    public synchronized FavoriteSongDAO getFavoriteSongDAO() {
+        if (favoriteSongDAO == null) {
+            favoriteSongDAO = new PostgresFavoriteSongDAO();
+        }
+        return favoriteSongDAO;
+    }
+
+    public synchronized PlaybackHistoryDAO getPlaybackHistoryDAO() {
+        if (playbackHistoryDAO == null) {
+            playbackHistoryDAO = new PostgresPlaybackHistoryDAO();
+        }
+        return playbackHistoryDAO;
     }
 
     public synchronized JamendoClient getJamendoClient() {
@@ -126,4 +154,18 @@ public enum Factory {
         }
         return registerService;
     }
+    public synchronized FavoriteSongService getFavoriteSongService() {
+        if (favoriteSongService == null) {
+            favoriteSongService = new FavoriteSongService();
+        }
+        return favoriteSongService;
+    }
+
+    public synchronized PlaybackHistoryService getPlaybackHistoryService() {
+        if (playbackHistoryService == null) {
+            playbackHistoryService = new PlaybackHistoryService();
+        }
+        return playbackHistoryService;
+    }
+
 }
