@@ -48,7 +48,7 @@ public class RegisterController {
         }
 
         try {
-            User registeredUser = Factory.INSTANCE.getAuthService()
+            User registeredUser = Factory.INSTANCE.getRegisterService()
                     .register(username, email, password);
             if (registeredUser == null) {
                 messageLabel.setText("Account could not be created.");

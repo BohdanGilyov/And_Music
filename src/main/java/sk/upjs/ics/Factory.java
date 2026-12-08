@@ -120,7 +120,7 @@ public enum Factory {
         return songService;
     }
 
-    public synchronized RegisterService getAuthService() {
+    public synchronized RegisterService getRegisterService() {
         if (registerService == null) {
             registerService = new RegisterService();
         }

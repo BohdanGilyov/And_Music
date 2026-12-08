@@ -38,7 +38,7 @@ public class LoginController {
         }
 
         try {
-            User user = Factory.INSTANCE.getAuthService().authenticate(usernameOrEmail, password);
+            User user = Factory.INSTANCE.getRegisterService().authenticate(usernameOrEmail, password);
             if (user == null) {
                 errorLabel.setText("Invalid username/email or password.");
                 return;
