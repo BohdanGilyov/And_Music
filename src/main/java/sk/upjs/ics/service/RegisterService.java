@@ -1,27 +1,15 @@
 package sk.upjs.ics.service;
 
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import sk.upjs.ics.DAO.UserDAO;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.User;
 
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.util.Base64;
-
 public class RegisterService {
 
-    private static final String PASSWORD_HASH_ALGORITHM = "pbkdf2-sha256";
-    private static final int MIN_PASSWORD_HASH_ITERATIONS = 100_000;
-    private static final int MAX_PASSWORD_HASH_ITERATIONS = 1_000_000;
-    private static final int PASSWORD_HASH_ITERATIONS = 600_000;
-    private static final int PASSWORD_SALT_BYTES = 16;
-    private static final int PASSWORD_HASH_BYTES = 32;
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-
     private final UserDAO userDAO = Factory.INSTANCE.getUserDAO();
+    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public User authenticate(String usernameOrEmail, String password) {
         if (usernameOrEmail == null || usernameOrEmail.isBlank()
@@ -31,42 +19,11 @@ public class RegisterService {
 
         User user = userDAO.findByUsernameOrEmail(usernameOrEmail.trim());
         if (user == null || !user.isActive()
-                || !passwordMatches(password, user.getPasswordHash())) {
+                || !passwordEncoder.matches(password, user.getPasswordHash())) {
             return null;
         }
 
         return user;
-    }
-
-    private boolean passwordMatches(String password, String encodedHash) {
-        if (encodedHash == null) {
-            return false;
-        }
-
-        String[] parts = encodedHash.split("\\$", -1);
-        if (parts.length != 4 || !PASSWORD_HASH_ALGORITHM.equals(parts[0])) {
-            return false;
-        }
-
-        try {
-            int iterations = Integer.parseInt(parts[1]);
-            byte[] salt = Base64.getDecoder().decode(parts[2]);
-            byte[] expectedHash = Base64.getDecoder().decode(parts[3]);
-            if (iterations < MIN_PASSWORD_HASH_ITERATIONS
-                    || iterations > MAX_PASSWORD_HASH_ITERATIONS
-                    || salt.length < 16 || salt.length > 64
-                    || expectedHash.length < 16 || expectedHash.length > 64) {
-                return false;
-            }
-
-            byte[] actualHash = derivePasswordHash(
-                    password, salt, iterations, expectedHash.length * 8);
-            return MessageDigest.isEqual(expectedHash, actualHash);
-        } catch (IllegalArgumentException e) {
-            return false;
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Could not verify the stored password hash.", e);
-        }
     }
 
     private String hashPassword(String password) {
@@ -74,31 +31,7 @@ public class RegisterService {
             throw new IllegalArgumentException("Password must not be empty.");
         }
 
-        byte[] salt = new byte[PASSWORD_SALT_BYTES];
-        SECURE_RANDOM.nextBytes(salt);
-        try {
-            byte[] hash = derivePasswordHash(
-                    password, salt, PASSWORD_HASH_ITERATIONS, PASSWORD_HASH_BYTES * 8);
-            return PASSWORD_HASH_ALGORITHM + "$" + PASSWORD_HASH_ITERATIONS + "$"
-                    + Base64.getEncoder().encodeToString(salt) + "$"
-                    + Base64.getEncoder().encodeToString(hash);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Could not hash the password.", e);
-        }
-    }
-
-    private byte[] derivePasswordHash(
-            String password, byte[] salt, int iterations, int keyLengthBits)
-            throws GeneralSecurityException {
-        PBEKeySpec keySpec = new PBEKeySpec(
-                password.toCharArray(), salt, iterations, keyLengthBits);
-        try {
-            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                    .generateSecret(keySpec)
-                    .getEncoded();
-        } finally {
-            keySpec.clearPassword();
-        }
+        return passwordEncoder.encode(password);
     }
 
     public User register (String username, String email, String password){
@@ -184,7 +117,7 @@ public class RegisterService {
         }
 
         // 3. Перевіряємо старий пароль
-        if (!passwordMatches(oldPassword, user.getPasswordHash())) {
+        if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
             throw new IllegalArgumentException(
                     "Old password is incorrect.");
         }

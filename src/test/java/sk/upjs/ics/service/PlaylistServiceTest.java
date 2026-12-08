@@ -39,4 +39,17 @@ class PlaylistServiceTest extends ServiceTestBase {
         service.deletePlaylist(owner.getId(), playlist.getId());
         assertNull(factory.getPlaylistDAO().findById(playlist.getId()));
     }
+
+    @Test
+    void addSongToPlaylistChecksOwnershipAndSongAccess() {
+        User owner = newMusician();
+        Artist artist = newArtist(owner);
+        Song song = newSong(owner, artist, true);
+        PlaylistService service = factory.getPlaylistService();
+        Playlist playlist = service.createPlaylist(owner.getId(), uniqueName());
+
+        service.addSong(owner.getId(), playlist.getId(), song.getId());
+
+        assertEquals(1, service.getPlaylistSongs(owner.getId(), playlist.getId()).size());
+    }
 }

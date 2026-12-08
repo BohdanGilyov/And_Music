@@ -290,7 +290,7 @@ public class SearchController {
             @Override
             protected Void call() throws SQLException {
                 long songId = Factory.INSTANCE.getMusicService().importTrack(track);
-                playlistService.addSongToPlaylist(userId, playlistId, songId);
+                playlistService.addSong(userId, playlistId, songId);
                 return null;
             }
         };
