@@ -1,5 +1,7 @@
 package sk.upjs.ics.controller;
 
+import sk.upjs.ics.ui.ThemeManager;
+
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
@@ -135,6 +137,7 @@ public class PlaylistController {
         }
 
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        ThemeManager.apply(confirmation.getDialogPane());
         confirmation.initOwner(playlistListView.getScene().getWindow());
         confirmation.setTitle("Delete playlist");
         confirmation.setHeaderText("Delete \"" + selected.getName() + "\"?");

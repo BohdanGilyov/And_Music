@@ -28,6 +28,8 @@ public enum Factory {
     private FavoriteSongService favoriteSongService;
     private PlaybackHistoryService playbackHistoryService;
     private RegisterService registerService;
+    private RecommendationService recommendationService;
+    private DiscoverService discoverService;
 
     public synchronized AlbumDAO getAlbumDAO() {
         if (albumDAO == null) {
@@ -99,6 +101,10 @@ public enum Factory {
         return jamendoClient;
     }
 
+    public synchronized JamendoDAO getJamendoDAO() {
+        return getJamendoClient();
+    }
+
     public synchronized JamendoImportDAO getJamendoImportDAO() {
         if (jamendoImportDAO == null) {
             jamendoImportDAO = new JamendoImportDAO();
@@ -108,7 +114,7 @@ public enum Factory {
 
     public synchronized MusicService getMusicService() {
         if (musicService == null) {
-            musicService = new MusicService(getJamendoClient(), getJamendoImportDAO());
+            musicService = new MusicService(getJamendoDAO(), getJamendoImportDAO());
         }
         return musicService;
     }
@@ -166,6 +172,20 @@ public enum Factory {
             playbackHistoryService = new PlaybackHistoryService();
         }
         return playbackHistoryService;
+    }
+
+    public synchronized RecommendationService getRecommendationService() {
+        if (recommendationService == null) {
+            recommendationService = new RecommendationService();
+        }
+        return recommendationService;
+    }
+
+    public synchronized DiscoverService getDiscoverService() {
+        if (discoverService == null) {
+            discoverService = new DiscoverService();
+        }
+        return discoverService;
     }
 
 }

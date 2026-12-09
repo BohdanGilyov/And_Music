@@ -3,16 +3,16 @@ package sk.upjs.ics;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
+import sk.upjs.ics.ui.ThemeManager;
 import javafx.stage.Stage;
 
 public class MusicApp extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
-        var loader = new FXMLLoader(getClass().getResource("Main.fxml"));
+        var loader = new FXMLLoader(getClass().getResource("Login.fxml"));
         Parent rootPane = loader.load();
-        var scene = new Scene(rootPane);
+        var scene = ThemeManager.createScene(rootPane);
         stage.setTitle("Login - &Music");
         stage.setScene(scene);
         stage.show();

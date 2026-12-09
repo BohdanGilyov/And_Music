@@ -1,10 +1,11 @@
 package sk.upjs.ics.controller;
 
+import sk.upjs.ics.ui.ThemeManager;
+
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -21,6 +22,15 @@ import java.io.IOException;
 import java.util.Objects;
 
 public class MainController {
+
+    @FXML
+    private Button themeButton;
+
+    @FXML
+    private void handleToggleTheme() {
+        ThemeManager.toggle();
+    }
+
 
     @FXML
     private Text greetingLabel;
@@ -53,6 +63,7 @@ public class MainController {
 
     @FXML
     private void initialize() {
+        ThemeManager.bindToggle(themeButton);
         audioPlayer.setErrorHandler(this::showPlaybackError);
     }
 
@@ -80,13 +91,14 @@ public class MainController {
 
             Stage userInfoStage = new Stage();
             userInfoStage.setTitle("Account - &Music");
-            userInfoStage.setScene(new Scene(userInfoView));
+            userInfoStage.setScene(ThemeManager.createScene(userInfoView));
             userInfoStage.initOwner(userAvatarButton.getScene().getWindow());
             userInfoStage.initModality(Modality.WINDOW_MODAL);
             userInfoStage.setResizable(false);
             userInfoStage.show();
         } catch (IOException e) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
+            ThemeManager.apply(alert.getDialogPane());
             alert.setTitle("Account window failed");
             alert.setHeaderText("Could not open account information.");
             alert.setContentText(e.getMessage());
@@ -118,18 +130,20 @@ public class MainController {
 
             Stage playlistStage = new Stage();
             playlistStage.setTitle("Your playlists - &Music");
-            playlistStage.setScene(new Scene(playlistView));
+            playlistStage.setScene(ThemeManager.createScene(playlistView));
             playlistStage.initOwner(userAvatarButton.getScene().getWindow());
             playlistStage.initModality(Modality.WINDOW_MODAL);
             playlistStage.show();
         } catch (IOException e) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
+            ThemeManager.apply(alert.getDialogPane());
             alert.setTitle("Playlists unavailable");
             alert.setHeaderText("Could not open your playlists.");
             alert.setContentText(e.getMessage());
             alert.showAndWait();
         } catch (RuntimeException e) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
+            ThemeManager.apply(alert.getDialogPane());
             alert.setTitle("Playlists unavailable");
             alert.setHeaderText("Could not open your playlists.");
             alert.setContentText(e.getMessage());
@@ -206,6 +220,7 @@ public class MainController {
 
     private void showSearchPageError(String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
+        ThemeManager.apply(alert.getDialogPane());
         alert.setTitle("Search unavailable");
         alert.setHeaderText("Could not open search results.");
         alert.setContentText(message);

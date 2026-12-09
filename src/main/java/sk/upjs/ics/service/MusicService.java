@@ -1,7 +1,7 @@
 package sk.upjs.ics.service;
 
 import sk.upjs.ics.DAO.postgresqlDAO.JamendoImportDAO;
-import sk.upjs.ics.api.JamendoClient;
+import sk.upjs.ics.DAO.JamendoDAO;
 import sk.upjs.ics.api.JamendoTrack;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.Song;
@@ -10,15 +10,15 @@ import java.sql.SQLException;
 import java.util.List;
 
 public class MusicService {
-    private final JamendoClient jamendoClient;
+    private final JamendoDAO jamendoDAO;
     private final JamendoImportDAO importDAO;
 
-    public MusicService(JamendoClient jamendoClient, JamendoImportDAO importDAO) {
-        this.jamendoClient = jamendoClient;
+    public MusicService(JamendoDAO jamendoDAO, JamendoImportDAO importDAO) {
+        this.jamendoDAO = jamendoDAO;
         this.importDAO = importDAO;
     }
     public List<JamendoTrack> search(String query) throws IOException, InterruptedException {
-        return query == null || query.isBlank() ? List.of() : jamendoClient.search(query.trim());
+        return query == null || query.isBlank() ? List.of() : jamendoDAO.search(query.trim());
     }
     public long importTrack(JamendoTrack track) throws SQLException {
         if (track == null || track.id() <= 0 || track.artistId() <= 0

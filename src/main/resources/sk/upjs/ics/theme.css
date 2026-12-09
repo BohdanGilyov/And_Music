@@ -1,0 +1,66 @@
+/* Shared looked-up colors. Layout stays in FXML; only colors change. */
+.music-theme {
+    -music-background: #111116;
+    -music-auth-background: #121218;
+    -music-surface: #191920;
+    -music-input: #252530;
+    -music-border: #292932;
+    -music-accent-soft: #292431;
+    -music-hero-start: #29213b;
+    -music-hero-end: #1d1b27;
+    -music-danger-bg: #392326;
+    -music-muted: #a1a1b0;
+    -music-brand: #a78bfa;
+    -music-secondary: #c4c0d0;
+    -music-accent-text: #c4b5fd;
+    -music-text: #f4f4f5;
+    -music-accent: #7544d8;
+    -music-danger: #f87171;
+    -music-on-accent: #ffffff;
+    -fx-base: -music-surface;
+    -fx-background: -music-background;
+    -fx-control-inner-background: -music-input;
+    -fx-control-inner-background-alt: -music-surface;
+    -fx-accent: -music-accent;
+    -fx-focus-color: -music-brand;
+    -fx-faint-focus-color: transparent;
+    -fx-text-background-color: -music-text;
+    -fx-text-base-color: -music-text;
+    -fx-text-inner-color: -music-text;
+    -fx-selection-bar-text: -music-on-accent;
+    -fx-background-color: -music-background;
+}
+
+.music-theme.light-theme {
+    -music-background: #f5f4f9;
+    -music-auth-background: #f7f5fc;
+    -music-surface: #ffffff;
+    -music-input: #efedf5;
+    -music-border: #dcd8e6;
+    -music-accent-soft: #eee7ff;
+    -music-hero-start: #e8ddff;
+    -music-hero-end: #f4f0ff;
+    -music-danger-bg: #fce8e7;
+    -music-muted: #646475;
+    -music-brand: #6940c4;
+    -music-secondary: #4c485c;
+    -music-accent-text: #5933ae;
+    -music-text: #242136;
+    -music-accent: #6c39cf;
+    -music-danger: #ad2525;
+    -music-on-accent: #ffffff;
+}
+
+/* JavaFX controls created by skins or controllers use the same palette. */
+.music-theme .label { -fx-text-fill: -music-text; }
+.music-theme .text-input { -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; }
+.music-theme .scroll-pane, .music-theme .scroll-pane > .viewport { -fx-background-color: -music-background; }
+.music-theme .list-view { -fx-background-color: -music-border, -music-background; }
+.music-theme .list-cell { -fx-background-color: -music-background; -fx-text-fill: -music-text; }
+.music-theme .list-cell:filled:hover { -fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; }
+.music-theme .list-cell:filled:selected { -fx-background-color: -music-accent; -fx-text-fill: -music-on-accent; }
+.music-theme .check-box { -fx-text-fill: -music-text; }
+.music-theme .dialog-pane, .music-theme.dialog-pane { -fx-background-color: -music-surface; }
+.music-theme.dialog-pane > .header-panel { -fx-background-color: -music-background; }
+.music-theme.dialog-pane .button { -fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; }
+.music-theme.dialog-pane .button:default { -fx-background-color: -music-accent; -fx-text-fill: -music-on-accent; }

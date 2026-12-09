@@ -11,46 +11,46 @@
 <?import javafx.scene.text.Text?>
 
 <VBox alignment="CENTER" prefHeight="590.0" prefWidth="520.0" spacing="16.0"
-      style="-fx-background-color: #121218;"
-      xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
+      style="-fx-background-color: -music-auth-background;"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="sk.upjs.ics.controller.RegisterController">
     <padding>
         <Insets bottom="32.0" left="48.0" right="48.0" top="32.0"/>
     </padding>
 
-    <Text fill="#a78bfa" text="&amp;Music">
+    <Text style="-fx-fill: -music-brand;" text="&amp;Music">
         <font>
             <Font name="System Bold" size="30.0"/>
         </font>
     </Text>
-    <Label style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: white;"
+    <Label style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -music-text;"
            text="Create your account"/>
-    <Label style="-fx-font-size: 13px; -fx-text-fill: #A1A1AA;"
+    <Label style="-fx-font-size: 13px; -fx-text-fill: -music-muted;"
            text="Join &amp;Music and start listening"/>
 
     <TextField fx:id="usernameField" maxWidth="360.0" prefHeight="42.0"
                promptText="Username"
-               style="-fx-background-color: #252530; -fx-text-fill: white; -fx-prompt-text-fill: #888899; -fx-background-radius: 8px;"/>
+               style="-fx-background-color: -music-input; -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; -fx-background-radius: 8px;"/>
     <TextField fx:id="emailField" maxWidth="360.0" prefHeight="42.0"
                promptText="Email"
-               style="-fx-background-color: #252530; -fx-text-fill: white; -fx-prompt-text-fill: #888899; -fx-background-radius: 8px;"/>
+               style="-fx-background-color: -music-input; -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; -fx-background-radius: 8px;"/>
     <PasswordField fx:id="passwordField" maxWidth="360.0" prefHeight="42.0"
                    promptText="Password (at least 8 characters)"
-                   style="-fx-background-color: #252530; -fx-text-fill: white; -fx-prompt-text-fill: #888899; -fx-background-radius: 8px;"/>
+                   style="-fx-background-color: -music-input; -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; -fx-background-radius: 8px;"/>
     <PasswordField fx:id="confirmPasswordField" maxWidth="360.0" prefHeight="42.0"
                    promptText="Confirm password"
-                   style="-fx-background-color: #252530; -fx-text-fill: white; -fx-prompt-text-fill: #888899; -fx-background-radius: 8px;"/>
+                   style="-fx-background-color: -music-input; -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; -fx-background-radius: 8px;"/>
 
     <Label fx:id="messageLabel" minHeight="18.0"
-           style="-fx-text-fill: #F87171; -fx-font-size: 12px;"
+           style="-fx-text-fill: -music-danger; -fx-font-size: 12px;"
            text="" wrapText="true"/>
 
     <HBox alignment="CENTER" maxWidth="360.0" spacing="12.0">
         <Button onAction="#handleCancel" prefHeight="42.0" prefWidth="150.0"
-                style="-fx-background-color: #292932; -fx-text-fill: #e4e4e7; -fx-background-radius: 8px; -fx-cursor: hand;"
+                style="-fx-background-color: -music-border; -fx-text-fill: -music-text; -fx-background-radius: 8px; -fx-cursor: hand;"
                 text="Cancel"/>
         <Button onAction="#handleCreateAccount" prefHeight="42.0" prefWidth="198.0"
-                style="-fx-background-color: #8B5CF6; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8px; -fx-cursor: hand;"
+                style="-fx-background-color: -music-accent; -fx-text-fill: -music-on-accent; -fx-font-weight: bold; -fx-background-radius: 8px; -fx-cursor: hand;"
                 text="Create account"/>
     </HBox>
 </VBox>

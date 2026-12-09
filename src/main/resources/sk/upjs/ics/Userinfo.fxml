@@ -8,62 +8,64 @@
 <?import javafx.scene.text.Font?>
 <?import javafx.scene.text.Text?>
 
-<VBox alignment="CENTER" prefHeight="500.0" prefWidth="440.0" spacing="18.0"
-      style="-fx-background-color: #121218;"
-      xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
+<VBox alignment="CENTER" prefHeight="550.0" prefWidth="440.0" spacing="18.0"
+      style="-fx-background-color: -music-auth-background;"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="sk.upjs.ics.controller.UserInfoController">
     <padding>
         <Insets bottom="30.0" left="36.0" right="36.0" top="30.0"/>
     </padding>
 
-    <Text fill="#a78bfa" text="&amp;Music">
+    <Text style="-fx-fill: -music-brand;" text="&amp;Music">
         <font>
             <Font name="System Bold" size="28.0"/>
         </font>
     </Text>
-    <Label style="-fx-text-fill: white; -fx-font-size: 21px; -fx-font-weight: bold;"
+    <Label style="-fx-text-fill: -music-text; -fx-font-size: 21px; -fx-font-weight: bold;"
            text="Your account"/>
 
     <VBox maxWidth="360.0" spacing="16.0"
-          style="-fx-background-color: #191920; -fx-background-radius: 14; -fx-border-color: #292932; -fx-border-radius: 14;">
+          style="-fx-background-color: -music-surface; -fx-background-radius: 14; -fx-border-color: -music-border; -fx-border-radius: 14;">
         <padding>
             <Insets bottom="22.0" left="22.0" right="22.0" top="22.0"/>
         </padding>
         <VBox spacing="4.0">
-            <Label style="-fx-text-fill: #858591; -fx-font-size: 11px;" text="USERNAME"/>
-            <Label fx:id="usernameLabel" style="-fx-text-fill: #f4f4f5; -fx-font-size: 14px;"
+            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="USERNAME"/>
+            <Label fx:id="usernameLabel" style="-fx-text-fill: -music-text; -fx-font-size: 14px;"
                    text="Not provided" wrapText="true"/>
         </VBox>
         <VBox spacing="4.0">
-            <Label style="-fx-text-fill: #858591; -fx-font-size: 11px;" text="EMAIL"/>
-            <Label fx:id="emailLabel" style="-fx-text-fill: #f4f4f5; -fx-font-size: 14px;"
+            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="EMAIL"/>
+            <Label fx:id="emailLabel" style="-fx-text-fill: -music-text; -fx-font-size: 14px;"
                    text="Not provided" wrapText="true"/>
         </VBox>
         <HBox spacing="40.0">
             <VBox spacing="4.0">
-                <Label style="-fx-text-fill: #858591; -fx-font-size: 11px;" text="ROLE"/>
-                <Label fx:id="roleLabel" style="-fx-text-fill: #c4b5fd; -fx-font-size: 13px;"
+                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="ROLE"/>
+                <Label fx:id="roleLabel" style="-fx-text-fill: -music-accent-text; -fx-font-size: 13px;"
                        text="USER"/>
             </VBox>
             <VBox spacing="4.0">
-                <Label style="-fx-text-fill: #858591; -fx-font-size: 11px;" text="STATUS"/>
-                <Label fx:id="statusLabel" style="-fx-text-fill: #f4f4f5; -fx-font-size: 13px;"
+                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="STATUS"/>
+                <Label fx:id="statusLabel" style="-fx-text-fill: -music-text; -fx-font-size: 13px;"
                        text="Active"/>
             </VBox>
         </HBox>
         <VBox spacing="4.0">
-            <Label style="-fx-text-fill: #858591; -fx-font-size: 11px;" text="MEMBER SINCE"/>
-            <Label fx:id="createdAtLabel" style="-fx-text-fill: #f4f4f5; -fx-font-size: 13px;"
+            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="MEMBER SINCE"/>
+            <Label fx:id="createdAtLabel" style="-fx-text-fill: -music-text; -fx-font-size: 13px;"
                    text="Not available"/>
         </VBox>
     </VBox>
 
+    <Button fx:id="themeButton" onAction="#handleToggleTheme" text="Light / Dark"
+            style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-cursor: hand;"/>
     <HBox alignment="CENTER" maxWidth="360.0" spacing="12.0">
         <Button onAction="#handleClose" prefHeight="40.0" prefWidth="145.0"
-                style="-fx-background-color: #292932; -fx-background-radius: 8; -fx-text-fill: #e4e4e7; -fx-cursor: hand;"
+                style="-fx-background-color: -music-border; -fx-background-radius: 8; -fx-text-fill: -music-text; -fx-cursor: hand;"
                 text="Close"/>
         <Button onAction="#handleLogout" prefHeight="40.0" prefWidth="175.0"
-                style="-fx-background-color: #8b5cf6; -fx-background-radius: 8; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;"
+                style="-fx-background-color: -music-accent; -fx-background-radius: 8; -fx-text-fill: -music-on-accent; -fx-font-weight: bold; -fx-cursor: hand;"
                 text="Log out"/>
     </HBox>
 </VBox>

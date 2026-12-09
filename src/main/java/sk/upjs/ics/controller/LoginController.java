@@ -1,10 +1,12 @@
 package sk.upjs.ics.controller;
 
+import sk.upjs.ics.ui.ThemeManager;
+
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
@@ -16,6 +18,20 @@ import sk.upjs.ics.model.User;
 import java.io.IOException;
 
 public class LoginController {
+
+    @FXML
+    private Button themeButton;
+
+    @FXML
+    private void initialize() {
+        ThemeManager.bindToggle(themeButton);
+    }
+
+    @FXML
+    private void handleToggleTheme() {
+        ThemeManager.toggle();
+    }
+
 
     @FXML
     private TextField usernameField;
@@ -50,7 +66,7 @@ public class LoginController {
             mainController.setUser(user);
 
             Stage stage = (Stage) usernameField.getScene().getWindow();
-            stage.setScene(new Scene(mainView));
+            stage.setScene(ThemeManager.createScene(mainView));
             stage.setTitle("&Music");
         } catch (UnsupportedOperationException e) {
             errorLabel.setText("Login is not available yet.");
@@ -68,7 +84,7 @@ public class LoginController {
 
             Stage registrationStage = new Stage();
             registrationStage.setTitle("Create account - &Music");
-            registrationStage.setScene(new Scene(registrationView));
+            registrationStage.setScene(ThemeManager.createScene(registrationView));
             registrationStage.initOwner(usernameField.getScene().getWindow());
             registrationStage.initModality(Modality.WINDOW_MODAL);
             registrationStage.setResizable(false);

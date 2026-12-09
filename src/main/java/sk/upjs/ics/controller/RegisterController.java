@@ -1,5 +1,7 @@
 package sk.upjs.ics.controller;
 
+import sk.upjs.ics.ui.ThemeManager;
+
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
@@ -33,7 +35,7 @@ public class RegisterController {
         String password = passwordField.getText();
         String confirmation = confirmPasswordField.getText();
 
-        messageLabel.setStyle("-fx-text-fill: #F87171; -fx-font-size: 12px;");
+        messageLabel.setStyle("-fx-text-fill: -music-danger; -fx-font-size: 12px;");
         messageLabel.setText("");
 
         if (username.isBlank() || email.isBlank()
@@ -56,6 +58,7 @@ public class RegisterController {
             }
 
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            ThemeManager.apply(alert.getDialogPane());
             alert.initOwner(usernameField.getScene().getWindow());
             alert.setTitle("Registration complete");
             alert.setHeaderText(null);

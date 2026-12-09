@@ -8,25 +8,25 @@
 <?import javafx.scene.text.Font?>
 
 <BorderPane minHeight="0.0" minWidth="0.0"
-            style="-fx-background-color: #111116;"
-            xmlns="http://javafx.com/javafx/26"
+            style="-fx-background-color: -music-background;"
+            xmlns="http://javafx.com/javafx/21"
             xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="sk.upjs.ics.controller.SearchController">
     <top>
         <VBox spacing="8.0"
-              style="-fx-background-color: #111116; -fx-border-color: transparent transparent #292932 transparent;">
+              style="-fx-background-color: -music-background; -fx-border-color: transparent transparent -music-border transparent;">
             <padding>
                 <Insets bottom="18.0" left="38.0" right="38.0" top="28.0"/>
             </padding>
             <Label fx:id="queryLabel"
-                   style="-fx-text-fill: #f4f4f5; -fx-font-size: 26px; -fx-font-weight: bold;"
+                   style="-fx-text-fill: -music-text; -fx-font-size: 26px; -fx-font-weight: bold;"
                    text="Search results">
                 <font>
                     <Font name="System Bold" size="26.0"/>
                 </font>
             </Label>
             <Label fx:id="searchStatusLabel"
-                   style="-fx-text-fill: #9999a5; -fx-font-size: 13px;"
+                   style="-fx-text-fill: -music-muted; -fx-font-size: 13px;"
                    text="Search Jamendo's catalog."
                    wrapText="true"/>
         </VBox>
@@ -34,10 +34,10 @@
 
     <center>
         <ScrollPane fitToWidth="true" hbarPolicy="NEVER"
-                    style="-fx-background: #111116; -fx-background-color: #111116;">
+                    style="-fx-background: -music-background; -fx-background-color: -music-background;">
             <content>
                 <VBox fx:id="searchResultsContainer" spacing="10.0"
-                      style="-fx-background-color: #111116;">
+                      style="-fx-background-color: -music-background;">
                     <padding>
                         <Insets bottom="32.0" left="38.0" right="38.0" top="24.0"/>
                     </padding>

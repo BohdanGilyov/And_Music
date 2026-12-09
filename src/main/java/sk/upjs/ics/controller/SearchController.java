@@ -1,5 +1,7 @@
 package sk.upjs.ics.controller;
 
+import sk.upjs.ics.ui.ThemeManager;
+
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
@@ -164,7 +166,7 @@ public class SearchController {
     private HBox createTrackRow(JamendoTrack track) {
         VBox trackDetails = new VBox(4.0);
         Label nameLabel = new Label(displayValue(track.name(), "Untitled track"));
-        nameLabel.setStyle("-fx-text-fill: #f4f4f5; -fx-font-size: 14px; -fx-font-weight: bold;");
+        nameLabel.setStyle("-fx-text-fill: -music-text; -fx-font-size: 14px; -fx-font-weight: bold;");
         nameLabel.setWrapText(true);
 
         String metadata = displayValue(track.artistName(), "Unknown artist");
@@ -172,7 +174,7 @@ public class SearchController {
             metadata += "  |  " + track.albumName();
         }
         Label metadataLabel = new Label(metadata);
-        metadataLabel.setStyle("-fx-text-fill: #9999a5; -fx-font-size: 12px;");
+        metadataLabel.setStyle("-fx-text-fill: -music-muted; -fx-font-size: 12px;");
         metadataLabel.setWrapText(true);
         trackDetails.getChildren().addAll(nameLabel, metadataLabel);
         trackDetails.setMaxWidth(Double.MAX_VALUE);
@@ -180,22 +182,22 @@ public class SearchController {
 
         Region spacer = new Region();
         Label durationLabel = new Label(formatDuration(track.duration()));
-        durationLabel.setStyle("-fx-text-fill: #b6b6c2; -fx-font-size: 12px;");
+        durationLabel.setStyle("-fx-text-fill: -music-secondary; -fx-font-size: 12px;");
 
         Button playButton = new Button("Play");
         playButton.setDisable(track.audio() == null || track.audio().isBlank());
-        playButton.setStyle("-fx-background-color: #8b5cf6; -fx-text-fill: white;"
+        playButton.setStyle("-fx-background-color: -music-accent; -fx-text-fill: -music-on-accent;"
                 + "-fx-font-weight: bold; -fx-background-radius: 16; -fx-cursor: hand;");
         playButton.setOnAction(event -> playTrack(track));
 
         Button addButton = new Button("Add to playlist");
-        addButton.setStyle("-fx-background-color: #292431; -fx-text-fill: #c4b5fd;"
+        addButton.setStyle("-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text;"
                 + "-fx-background-radius: 16; -fx-cursor: hand;");
         addButton.setOnAction(event -> choosePlaylist(track, addButton));
 
         HBox row = new HBox(12.0, trackDetails, spacer, durationLabel, addButton, playButton);
         row.setAlignment(Pos.CENTER_LEFT);
-        row.setStyle("-fx-background-color: #191920; -fx-background-radius: 10;"
+        row.setStyle("-fx-background-color: -music-surface; -fx-background-radius: 10;"
                 + "-fx-border-color: #292932; -fx-border-radius: 10;");
         row.setPadding(new Insets(12.0, 16.0, 12.0, 16.0));
         return row;
@@ -229,6 +231,7 @@ public class SearchController {
             }
 
             Dialog<Playlist> dialog = new Dialog<>();
+            ThemeManager.apply(dialog.getDialogPane());
             dialog.setTitle("Add to playlist");
             dialog.initOwner(searchResultsContainer.getScene().getWindow());
             dialog.setHeaderText("Choose a playlist for \"" + track.name() + "\".");
