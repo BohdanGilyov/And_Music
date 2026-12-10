@@ -1,5 +1,6 @@
 package sk.upjs.ics.service;
 
+import sk.upjs.ics.TestDatabase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -12,17 +13,28 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 abstract class ServiceTestBase {
+    static {
+        TestDatabase.start();
+    }
+
     protected final Factory factory = Factory.INSTANCE;
     private DataSourceTransactionManager manager;
     private TransactionStatus transaction;
 
     @BeforeEach
     void beginTransaction() {
-        assertEquals("and_music", DatabaseConnection.getJdbcTemplate()
-                .queryForObject("SELECT current_database()", String.class));
-        manager = new DataSourceTransactionManager(DatabaseConnection.getDataSource());
-        transaction = manager.getTransaction(new DefaultTransactionDefinition());
+        assertEquals("and_music_test",
+                DatabaseConnection.getJdbcTemplate()
+                        .queryForObject(
+                                "SELECT current_database()", String.class));
+
+        manager = new DataSourceTransactionManager(
+                DatabaseConnection.getDataSource());
+
+        transaction = manager.getTransaction(
+                new DefaultTransactionDefinition());
     }
+
     @AfterEach
     void rollback() {
         if (transaction != null && !transaction.isCompleted()) manager.rollback(transaction);

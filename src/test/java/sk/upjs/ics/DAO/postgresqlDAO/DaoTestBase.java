@@ -1,5 +1,6 @@
 package sk.upjs.ics.DAO.postgresqlDAO;
 
+import sk.upjs.ics.TestDatabase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,17 +15,29 @@ import java.util.concurrent.ThreadLocalRandom;
 import static org.junit.jupiter.api.Assertions.*;
 
 abstract class DaoTestBase {
+    static {
+        TestDatabase.start();
+    }
+
     protected JdbcTemplate jdbcTemplate;
+
     private DataSourceTransactionManager manager;
+
     private TransactionStatus transaction;
 
     @BeforeEach
     void beginTransaction() {
         jdbcTemplate = DatabaseConnection.getJdbcTemplate();
-        // Use the existing local database; all ordinary test writes are rolled back.
-        assertEquals("and_music", jdbcTemplate.queryForObject("SELECT current_database()", String.class));
-        manager = new DataSourceTransactionManager(DatabaseConnection.getDataSource());
-        transaction = manager.getTransaction(new DefaultTransactionDefinition());
+
+        assertEquals("and_music_test",
+                jdbcTemplate.queryForObject(
+                        "SELECT current_database()", String.class));
+
+        manager = new DataSourceTransactionManager(
+                DatabaseConnection.getDataSource());
+
+        transaction = manager.getTransaction(
+                new DefaultTransactionDefinition());
     }
 
     @AfterEach
