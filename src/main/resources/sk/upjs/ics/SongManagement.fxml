@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="sk.upjs.ics.controller.SongManagementController">
+
+    <top>
+        <VBox spacing="8" BorderPane.alignment="CENTER">
+            <padding>
+                <Insets top="15" right="15" bottom="10" left="15"/>
+            </padding>
+
+            <Label text="Manage your songs"
+                   style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+
+            <Label text="Select artist:"/>
+            <ComboBox fx:id="artistComboBox"
+                      promptText="Choose artist"
+                      maxWidth="Infinity"/>
+        </VBox>
+    </top>
+
+    <center>
+        <SplitPane dividerPositions="0.35">
+            <VBox spacing="8">
+                <padding>
+                    <Insets top="10" right="10" bottom="10" left="15"/>
+                </padding>
+
+                <Label text="Your songs"/>
+                <ListView fx:id="songListView"
+                          VBox.vgrow="ALWAYS"/>
+                <Button text="New song"
+                        onAction="#handleCancelEdit"
+                        maxWidth="Infinity"/>
+            </VBox>
+
+            <ScrollPane fitToWidth="true">
+                <VBox spacing="10">
+                    <padding>
+                        <Insets top="10" right="15" bottom="10" left="10"/>
+                    </padding>
+
+                    <Label text="Song details"
+                           style="-fx-font-size: 16px; -fx-font-weight: bold;"/>
+
+                    <Label text="Title"/>
+                    <TextField fx:id="titleField"
+                               promptText="Song title"/>
+
+                    <Label text="MP3 file"/>
+                    <HBox spacing="8">
+                        <Button text="Choose MP3"
+                                onAction="#handleChooseMp3"/>
+                        <Label fx:id="selectedFileLabel"
+                               text="No file selected."
+                               wrapText="true"/>
+                    </HBox>
+
+                    <Label text="Artist's album"/>
+                    <ComboBox fx:id="albumComboBox"
+                              promptText="No album"
+                              maxWidth="Infinity"/>
+
+                    <Label text="Genre"/>
+                    <ComboBox fx:id="genreComboBox"
+                              promptText="No genre"
+                              maxWidth="Infinity"/>
+
+                    <Label text="Mood"/>
+                    <ComboBox fx:id="moodComboBox"
+                              promptText="No mood"
+                              maxWidth="Infinity"/>
+
+                    <Label text="Cover URL"/>
+                    <TextField fx:id="coverUrlField"
+                               promptText="https://..."/>
+
+                    <Label text="Duration (seconds, optional)"/>
+                    <TextField fx:id="durationField"
+                               promptText="Example: 185"/>
+
+                    <CheckBox fx:id="publicCheckBox"
+                              text="Public song"
+                              selected="true"/>
+
+                    <Button fx:id="saveButton"
+                            text="Upload song"
+                            onAction="#handleSave"
+                            maxWidth="Infinity"/>
+
+                    <Button fx:id="cancelEditButton"
+                            text="Cancel editing"
+                            onAction="#handleCancelEdit"
+                            maxWidth="Infinity"/>
+
+                    <Button fx:id="deleteButton"
+                            text="Delete song"
+                            onAction="#handleDelete"
+                            maxWidth="Infinity"/>
+
+                    <Label fx:id="statusLabel"
+                           wrapText="true"/>
+                </VBox>
+            </ScrollPane>
+        </SplitPane>
+    </center>
+</BorderPane>

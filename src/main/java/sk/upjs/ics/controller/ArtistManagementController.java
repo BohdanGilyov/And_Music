@@ -1,5 +1,12 @@
 package sk.upjs.ics.controller;
 
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import java.io.IOException;
+import sk.upjs.ics.ui.ThemeManager;
+
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -218,4 +225,36 @@ public class ArtistManagementController {
         artistListView.getSelectionModel().clearSelection();
         showCreateForm();
     }
+
+
+    @FXML
+    private void handleOpenSongManagement() {
+        if (user == null || user.getId() == null) {
+            return;
+        }
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/sk/upjs/ics/SongManagement.fxml"));
+
+            loader.setResources(LanguageManager.getBundle());
+
+            Parent view = loader.load();
+
+            SongManagementController controller = loader.getController();
+            controller.setUser(user);
+
+            Stage stage = new Stage();
+            stage.setTitle("Your songs - &Music");
+            stage.setScene(ThemeManager.createScene(view));
+            stage.initOwner(artistListView.getScene().getWindow());
+            stage.initModality(Modality.WINDOW_MODAL);
+            stage.show();
+
+        } catch (IOException | RuntimeException e) {
+            statusLabel.setText(
+                    "Could not open song management: " + e.getMessage());
+        }
+    }
+
 }
