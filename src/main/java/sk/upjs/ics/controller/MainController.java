@@ -1,228 +1,248 @@
 package sk.upjs.ics.controller;
 
-import sk.upjs.ics.ui.ThemeManager;
-
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.beans.value.ChangeListener;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
-import javafx.scene.media.MediaException;
+import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
+import javafx.util.Duration;
+import sk.upjs.ics.Factory;
+import sk.upjs.ics.model.SearchResult;
 import sk.upjs.ics.model.User;
-import sk.upjs.ics.player.AudioPlayer;
+import sk.upjs.ics.player.PlaybackSession;
+import sk.upjs.ics.ui.ThemeManager;
 
 import java.io.IOException;
 import java.util.Objects;
 
 public class MainController {
-
-    @FXML
-    private Button themeButton;
-
-    @FXML
-    private void handleToggleTheme() {
-        ThemeManager.toggle();
-    }
-
-
-    @FXML
-    private Text greetingLabel;
-
-    @FXML
-    private Label roleLabel;
-
-    @FXML
-    private Button userAvatarButton;
+    @FXML private Button themeButton;
+    @FXML private Text greetingLabel;
+    @FXML private Label roleLabel;
+    @FXML private Button userAvatarButton;
+    @FXML private TextField searchField;
+    @FXML private StackPane centerContent;
+    @FXML private Node homeContent;
+    @FXML private Label currentTrackTitleLabel;
+    @FXML private Label currentTrackArtistLabel;
 
     private User user;
-
-    @FXML
-    private TextField searchField;
-
-    @FXML
-    private StackPane centerContent;
-
-    @FXML
-    private Node homeContent;
-
-    @FXML
-    private Label currentTrackTitleLabel;
-
-    @FXML
-    private Label currentTrackArtistLabel;
-
-    private final AudioPlayer audioPlayer = new AudioPlayer();
     private SearchController searchController;
+    private PlaybackSession playback;
+    private Timeline timer;
+    private final Button playPause = new Button("Play");
+    private final Button stop = new Button("Stop");
+    private final Slider position = new Slider(0, 1, 0);
+    private final Slider volume = new Slider(0, 100, 50);
+    private final Label time = new Label("0:00 / 0:00");
+    private final Label playerStatus = new Label("Ready");
+    private boolean updatingPosition;
+    private boolean disposed;
+    private Scene watchedScene;
+    private Window watchedWindow;
+    private final EventHandler<WindowEvent> hiddenHandler = event -> dispose();
+    private final ChangeListener<Window> windowListener = (obs, oldWindow, window) -> {
+        if (oldWindow != null && window != oldWindow) dispose();
+        else if (window != null) watchWindow(window);
+    };
 
-    @FXML
-    private void initialize() {
+    @FXML private void initialize() {
         ThemeManager.bindToggle(themeButton);
-        audioPlayer.setErrorHandler(this::showPlaybackError);
+        playback = new PlaybackSession(Factory.INSTANCE.getPlaybackService(), playerStatus::setText);
+        installPlayerControls();
+        timer = new Timeline(new KeyFrame(Duration.millis(250), event -> refreshPlayer()));
+        timer.setCycleCount(Timeline.INDEFINITE);
+        timer.play();
+        // On logout the old scene loses its window; on close the window is hidden.
+        centerContent.sceneProperty().addListener((obs, oldScene, scene) -> {
+            if (oldScene != null && scene == null) dispose();
+            if (scene != null) watchScene(scene);
+        });
+        if (centerContent.getScene() != null) watchScene(centerContent.getScene());
+        refreshPlayer();
     }
 
+    private void watchScene(Scene scene) {
+        if (disposed || watchedScene == scene) return;
+        if (watchedScene != null) watchedScene.windowProperty().removeListener(windowListener);
+        watchedScene = scene;
+        scene.windowProperty().addListener(windowListener);
+        if (scene.getWindow() != null) watchWindow(scene.getWindow());
+    }
+
+    private void watchWindow(Window window) {
+        if (watchedWindow == window) return;
+        if (watchedWindow != null) watchedWindow.removeEventHandler(WindowEvent.WINDOW_HIDDEN, hiddenHandler);
+        watchedWindow = window;
+        watchedWindow.addEventHandler(WindowEvent.WINDOW_HIDDEN, hiddenHandler);
+    }
+
+    private void installPlayerControls() {
+        // Preserve the existing Main.fxml and its title/artist labels and theme.
+        BorderPane root = (BorderPane) centerContent.getParent();
+        Node oldBottom = root.getBottom();
+        root.setBottom(null);
+        Label volumeLabel = new Label("Volume");
+        HBox controls = new HBox(12, playPause, stop, position, time,
+                volumeLabel, volume, playerStatus);
+        controls.setAlignment(Pos.CENTER_LEFT);
+        controls.setPadding(new Insets(0, 24, 12, 24));
+        HBox.setHgrow(position, Priority.ALWAYS);
+        position.setMaxWidth(Double.MAX_VALUE);
+        volume.setPrefWidth(100);
+        for (Label label : new Label[]{time, playerStatus, volumeLabel}) {
+            label.setStyle("-fx-text-fill: -music-muted;");
+        }
+        for (Button button : new Button[]{playPause, stop}) {
+            button.setStyle("-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-cursor: hand;");
+        }
+        VBox bottom = new VBox(oldBottom, controls);
+        bottom.setStyle("-fx-background-color: -music-surface;");
+        root.setBottom(bottom);
+        playPause.setOnAction(event -> { playback.togglePlayPause(); refreshPlayer(); });
+        stop.setOnAction(event -> { playback.stop(); refreshPlayer(); });
+        volume.valueProperty().addListener((obs, oldValue, value) -> playback.setVolume(value.doubleValue() / 100));
+        position.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
+            if (!changing && !updatingPosition) playback.seek(position.getValue());
+        });
+        // Mouse clicks and keyboard steps also seek; dragging seeks once on release.
+        position.valueProperty().addListener((obs, oldValue, value) -> {
+            if (!updatingPosition && !position.isValueChanging()) playback.seek(value.doubleValue());
+        });
+    }
+
+    private void refreshPlayer() {
+        if (disposed) return;
+        playback.tick();
+        double duration = playback.duration();
+        double elapsed = playback.position();
+        updatingPosition = true;
+        try {
+            position.setMax(Math.max(1, duration));
+            if (!position.isValueChanging()) position.setValue(elapsed);
+        } finally { updatingPosition = false; }
+        position.setDisable(duration <= 0);
+        time.setText(formatTime(position.isValueChanging() ? position.getValue() : elapsed)
+                + " / " + formatTime(duration));
+        playPause.setText(playback.isPlaying() ? "Pause" : "Play");
+        playPause.setDisable(!playback.canPause());
+        stop.setDisable(!playback.hasTrack());
+    }
+
+    private String formatTime(double seconds) {
+        int value = (int) Math.max(0, seconds);
+        return String.format("%d:%02d", value / 60, value % 60);
+    }
+
+    private void playTrack(SearchResult result) {
+        if (disposed || user == null || user.getId() == null) return;
+        currentTrackTitleLabel.setText(result.title());
+        currentTrackArtistLabel.setText(result.artist());
+        playback.play(user.getId(), result);
+        refreshPlayer();
+    }
+
+    public void dispose() {
+        if (disposed) return;
+        disposed = true;
+        if (watchedScene != null) watchedScene.windowProperty().removeListener(windowListener);
+        if (watchedWindow != null) watchedWindow.removeEventHandler(WindowEvent.WINDOW_HIDDEN, hiddenHandler);
+        if (timer != null) timer.stop();
+        if (searchController != null) searchController.dispose();
+        if (playback != null) playback.close();
+    }
+
+    @FXML private void handleToggleTheme() { ThemeManager.toggle(); }
     public void setUser(User user) {
         this.user = Objects.requireNonNull(user, "user");
         String username = user.getUsername();
-        greetingLabel.setText("Welcome, "
-                + (username == null || username.isBlank() ? "listener" : username) + "!");
+        greetingLabel.setText("Welcome, " + (username == null || username.isBlank() ? "listener" : username) + "!");
         roleLabel.setText(user.getRole() == null ? "USER" : user.getRole().name());
         userAvatarButton.setText(getAvatarInitials(username));
     }
-
-    public User getUser() {
-        return user;
+    public User getUser() { return user; }
+    private String getAvatarInitials(String username) {
+        if (username == null || username.isBlank()) return "U";
+        String[] parts = username.trim().split("\\s+");
+        return (parts.length > 1 ? parts[0].substring(0, 1) + parts[parts.length - 1].substring(0, 1)
+                : parts[0].substring(0, 1)).toUpperCase();
     }
 
-    @FXML
-    private void handleOpenUserInfo() {
+    @FXML private void handleOpenUserInfo() {
         try {
-            FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource("/sk/upjs/ics/Userinfo.fxml"));
-            Parent userInfoView = loader.load();
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Userinfo.fxml"));
+            Parent view = loader.load();
             UserInfoController controller = loader.getController();
             controller.setUser(user);
-
-            Stage userInfoStage = new Stage();
-            userInfoStage.setTitle("Account - &Music");
-            userInfoStage.setScene(ThemeManager.createScene(userInfoView));
-            userInfoStage.initOwner(userAvatarButton.getScene().getWindow());
-            userInfoStage.initModality(Modality.WINDOW_MODAL);
-            userInfoStage.setResizable(false);
-            userInfoStage.show();
-        } catch (IOException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            ThemeManager.apply(alert.getDialogPane());
-            alert.setTitle("Account window failed");
-            alert.setHeaderText("Could not open account information.");
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        }
+            Stage stage = new Stage();
+            stage.setTitle("Account - &Music");
+            stage.setScene(ThemeManager.createScene(view));
+            stage.initOwner(userAvatarButton.getScene().getWindow());
+            stage.initModality(Modality.WINDOW_MODAL);
+            stage.setResizable(false);
+            stage.show();
+        } catch (IOException | RuntimeException e) { showError("Account window failed", e.getMessage()); }
     }
 
-    private String getAvatarInitials(String username) {
-        if (username == null || username.isBlank()) {
-            return "U";
-        }
-
-        String[] parts = username.trim().split("\\s+");
-        if (parts.length > 1) {
-            return (parts[0].substring(0, 1) + parts[parts.length - 1].substring(0, 1))
-                    .toUpperCase();
-        }
-        return parts[0].substring(0, 1).toUpperCase();
-    }
-
-    @FXML
-    private void handleOpenPlaylists() {
+    @FXML private void handleOpenPlaylists() {
         try {
-            FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource("/sk/upjs/ics/Playlist.fxml"));
-            Parent playlistView = loader.load();
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Playlist.fxml"));
+            Parent view = loader.load();
             PlaylistController controller = loader.getController();
             controller.setUser(user);
-
-            Stage playlistStage = new Stage();
-            playlistStage.setTitle("Your playlists - &Music");
-            playlistStage.setScene(ThemeManager.createScene(playlistView));
-            playlistStage.initOwner(userAvatarButton.getScene().getWindow());
-            playlistStage.initModality(Modality.WINDOW_MODAL);
-            playlistStage.show();
-        } catch (IOException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            ThemeManager.apply(alert.getDialogPane());
-            alert.setTitle("Playlists unavailable");
-            alert.setHeaderText("Could not open your playlists.");
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        } catch (RuntimeException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            ThemeManager.apply(alert.getDialogPane());
-            alert.setTitle("Playlists unavailable");
-            alert.setHeaderText("Could not open your playlists.");
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        }
+            Stage stage = new Stage();
+            stage.setTitle("Your playlists - &Music");
+            stage.setScene(ThemeManager.createScene(view));
+            stage.initOwner(userAvatarButton.getScene().getWindow());
+            stage.initModality(Modality.WINDOW_MODAL);
+            stage.show();
+        } catch (IOException | RuntimeException e) { showError("Playlists unavailable", e.getMessage()); }
     }
 
-    @FXML
-    private void handleSearch() {
+    @FXML private void handleSearch() {
         String query = searchField.getText() == null ? "" : searchField.getText().trim();
-        if (query.isEmpty()) {
-            showHomeContent();
-            return;
-        }
-
-        var searchResource = getClass().getResource("/sk/upjs/ics/Search.fxml");
-        if (searchResource == null) {
-            showSearchPageError("Could not find Search.fxml.");
-            return;
-        }
-
-        if (searchController != null) {
-            searchController.search(query);
-            return;
-        }
-
+        if (query.isEmpty()) { showHomeContent(); return; }
+        if (searchController != null) { searchController.search(query); return; }
         try {
-            FXMLLoader loader = new FXMLLoader(searchResource);
-            Parent searchView = loader.load();
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Search.fxml"));
+            Parent view = loader.load();
             SearchController controller = loader.getController();
-            controller.setAudioPlayer(audioPlayer, this::updateCurrentTrack);
+            controller.setOnPlay(this::playTrack);
             controller.setUser(user);
-            audioPlayer.setErrorHandler(error -> {
-                showPlaybackError(error);
-                controller.showPlaybackError(error.getMessage());
-            });
-
             searchController = controller;
-            centerContent.getChildren().setAll(searchView);
+            centerContent.getChildren().setAll(view);
             controller.search(query);
-        } catch (IOException e) {
-            showSearchPageError(e.getMessage());
-        }
+        } catch (IOException | RuntimeException e) { showError("Search unavailable", e.getMessage()); }
     }
-
-    @FXML
-    private void handleHome() {
-        searchField.clear();
-        showHomeContent();
-    }
-
+    @FXML private void handleHome() { searchField.clear(); showHomeContent(); }
     private void showHomeContent() {
-        if (searchController == null) {
-            return;
-        }
-
+        if (searchController == null) return;
         searchController.dispose();
         centerContent.getChildren().setAll(homeContent);
         searchController = null;
-        audioPlayer.setErrorHandler(this::showPlaybackError);
     }
-
-    private void updateCurrentTrack(String title, String artist) {
-        currentTrackTitleLabel.setText(title);
-        currentTrackArtistLabel.setText(artist);
-    }
-
-    private void showPlaybackError(MediaException error) {
-        currentTrackTitleLabel.setText("Playback failed");
-        currentTrackArtistLabel.setText(error.getMessage() == null
-                ? "The track could not be played."
-                : error.getMessage());
-    }
-
-    private void showSearchPageError(String message) {
+    private void showError(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         ThemeManager.apply(alert.getDialogPane());
-        alert.setTitle("Search unavailable");
-        alert.setHeaderText("Could not open search results.");
+        alert.setTitle(title);
+        alert.setHeaderText(title);
         alert.setContentText(message);
         alert.showAndWait();
     }

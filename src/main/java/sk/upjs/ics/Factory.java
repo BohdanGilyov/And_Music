@@ -30,162 +30,108 @@ public enum Factory {
     private RegisterService registerService;
     private RecommendationService recommendationService;
     private DiscoverService discoverService;
+    private SearchService searchService;
+    private PlaybackService playbackService;
 
     public synchronized AlbumDAO getAlbumDAO() {
-        if (albumDAO == null) {
-            albumDAO = new PostgresAlbumDAO();
-        }
+        if (albumDAO == null) albumDAO = new PostgresAlbumDAO();
         return albumDAO;
     }
-
     public synchronized ArtistDAO getArtistDAO() {
-        if (artistDAO == null) {
-            artistDAO = new PostgresArtistDAO();
-        }
+        if (artistDAO == null) artistDAO = new PostgresArtistDAO();
         return artistDAO;
     }
-
     public synchronized PlaylistDAO getPlaylistDAO() {
-        if (playlistDAO == null) {
-            playlistDAO = new PostgresPlaylistDAO();
-        }
+        if (playlistDAO == null) playlistDAO = new PostgresPlaylistDAO();
         return playlistDAO;
     }
-
     public synchronized SongDAO getSongDAO() {
-        if (songDAO == null) {
-            songDAO = new PostgresSongDAO();
-        }
+        if (songDAO == null) songDAO = new PostgresSongDAO();
         return songDAO;
     }
-
     public synchronized UserDAO getUserDAO() {
-        if (userDAO == null) {
-            userDAO = new PostgresUserDAO();
-        }
+        if (userDAO == null) userDAO = new PostgresUserDAO();
         return userDAO;
     }
-
     public synchronized GenreDAO getGenreDAO() {
-        if (genreDAO == null) {
-            genreDAO = new PostgresGenreDAO();
-        }
+        if (genreDAO == null) genreDAO = new PostgresGenreDAO();
         return genreDAO;
     }
-
     public synchronized MoodDAO getMoodDAO() {
-        if (moodDAO == null) {
-            moodDAO = new PostgresMoodDAO();
-        }
+        if (moodDAO == null) moodDAO = new PostgresMoodDAO();
         return moodDAO;
     }
-
     public synchronized FavoriteSongDAO getFavoriteSongDAO() {
-        if (favoriteSongDAO == null) {
-            favoriteSongDAO = new PostgresFavoriteSongDAO();
-        }
+        if (favoriteSongDAO == null) favoriteSongDAO = new PostgresFavoriteSongDAO();
         return favoriteSongDAO;
     }
-
     public synchronized PlaybackHistoryDAO getPlaybackHistoryDAO() {
-        if (playbackHistoryDAO == null) {
-            playbackHistoryDAO = new PostgresPlaybackHistoryDAO();
-        }
+        if (playbackHistoryDAO == null) playbackHistoryDAO = new PostgresPlaybackHistoryDAO();
         return playbackHistoryDAO;
     }
-
     public synchronized JamendoClient getJamendoClient() {
-        if (jamendoClient == null) {
-            jamendoClient = new JamendoClient();
-        }
+        if (jamendoClient == null) jamendoClient = new JamendoClient();
         return jamendoClient;
     }
-
-    public synchronized JamendoDAO getJamendoDAO() {
-        return getJamendoClient();
-    }
-
+    public synchronized JamendoDAO getJamendoDAO() { return getJamendoClient(); }
     public synchronized JamendoImportDAO getJamendoImportDAO() {
-        if (jamendoImportDAO == null) {
-            jamendoImportDAO = new JamendoImportDAO();
-        }
+        if (jamendoImportDAO == null) jamendoImportDAO = new JamendoImportDAO();
         return jamendoImportDAO;
     }
-
     public synchronized MusicService getMusicService() {
-        if (musicService == null) {
-            musicService = new MusicService(getJamendoDAO(), getJamendoImportDAO());
-        }
+        // Resolve Jamendo only when a network search is actually requested.
+        if (musicService == null) musicService = new MusicService(
+                query -> getJamendoDAO().search(query), getJamendoImportDAO());
         return musicService;
     }
-
     public synchronized UserService getUserService() {
-        if (userService == null) {
-            userService = new UserService();
-        }
+        if (userService == null) userService = new UserService();
         return userService;
     }
-
     public synchronized PlaylistService getPlaylistService() {
-        if (playlistService == null) {
-            playlistService = new PlaylistService();
-        }
+        if (playlistService == null) playlistService = new PlaylistService();
         return playlistService;
     }
-
     public synchronized AlbumService getAlbumService() {
-        if (albumService == null) {
-            albumService = new AlbumService();
-        }
+        if (albumService == null) albumService = new AlbumService();
         return albumService;
     }
-
     public synchronized ArtistService getArtistService() {
-        if (artistService == null) {
-            artistService = new ArtistService();
-        }
+        if (artistService == null) artistService = new ArtistService();
         return artistService;
     }
-
     public synchronized SongService getSongService() {
-        if (songService == null) {
-            songService = new SongService();
-        }
+        if (songService == null) songService = new SongService();
         return songService;
     }
-
     public synchronized RegisterService getRegisterService() {
-        if (registerService == null) {
-            registerService = new RegisterService();
-        }
+        if (registerService == null) registerService = new RegisterService();
         return registerService;
     }
     public synchronized FavoriteSongService getFavoriteSongService() {
-        if (favoriteSongService == null) {
-            favoriteSongService = new FavoriteSongService();
-        }
+        if (favoriteSongService == null) favoriteSongService = new FavoriteSongService();
         return favoriteSongService;
     }
-
     public synchronized PlaybackHistoryService getPlaybackHistoryService() {
-        if (playbackHistoryService == null) {
-            playbackHistoryService = new PlaybackHistoryService();
-        }
+        if (playbackHistoryService == null) playbackHistoryService = new PlaybackHistoryService();
         return playbackHistoryService;
     }
-
     public synchronized RecommendationService getRecommendationService() {
-        if (recommendationService == null) {
-            recommendationService = new RecommendationService();
-        }
+        if (recommendationService == null) recommendationService = new RecommendationService();
         return recommendationService;
     }
-
     public synchronized DiscoverService getDiscoverService() {
-        if (discoverService == null) {
-            discoverService = new DiscoverService();
-        }
+        if (discoverService == null) discoverService = new DiscoverService();
         return discoverService;
     }
-
+    public synchronized SearchService getSearchService() {
+        if (searchService == null) searchService = new SearchService(getSongDAO(), getArtistDAO(),
+                getAlbumDAO(), query -> getJamendoDAO().search(query));
+        return searchService;
+    }
+    public synchronized PlaybackService getPlaybackService() {
+        if (playbackService == null) playbackService = new PlaybackService(getMusicService(),
+                getSongService(), getPlaybackHistoryService(), getUserService());
+        return playbackService;
+    }
 }

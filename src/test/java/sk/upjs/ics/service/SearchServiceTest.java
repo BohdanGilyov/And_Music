@@ -1,0 +1,70 @@
+package sk.upjs.ics.service;
+
+import org.junit.jupiter.api.Test;
+import sk.upjs.ics.DAO.JamendoDAO;
+import sk.upjs.ics.api.JamendoTrack;
+import sk.upjs.ics.model.*;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SearchServiceTest extends ServiceTestBase {
+    private SearchService service(JamendoDAO jamendo) {
+        return new SearchService(factory.getSongDAO(), factory.getArtistDAO(), factory.getAlbumDAO(), jamendo);
+    }
+    private JamendoTrack track(String title) {
+        return new JamendoTrack(ThreadLocalRandom.current().nextLong(1_000_000_000_000L, Long.MAX_VALUE),
+                title, 90, ThreadLocalRandom.current().nextLong(1_000_000_000_000L, Long.MAX_VALUE),
+                "External artist", null, null, null, null, "https://example.com/audio.mp3", null, null);
+    }
+
+    @Test void mergesLocalAndRemoteWithoutDuplicates() throws Exception {
+        String query = uniqueName();
+        JamendoTrack saved = track(query);
+        JamendoTrack fresh = track(query);
+        long songId = factory.getMusicService().importTrack(saved);
+        SearchService.Results result = service(q -> List.of(saved, fresh, fresh)).search(query);
+        assertFalse(result.jamendoUnavailable());
+        assertEquals(2, result.tracks().size());
+        assertEquals(songId, result.tracks().getFirst().songId().longValue());
+        assertEquals(saved.id(), result.tracks().getFirst().jamendoId().longValue());
+        assertNull(result.tracks().get(1).songId());
+        assertEquals(fresh.id(), result.tracks().get(1).jamendoId().longValue());
+    }
+
+    @Test void localResultsSurviveApiFailure() throws Exception {
+        User musician = newMusician();
+        Song song = newSong(musician, newArtist(musician), true);
+        SearchService.Results result = service(q -> { throw new IOException("Offline"); }).search(song.getTitle());
+        assertTrue(result.jamendoUnavailable());
+        assertEquals(List.of(song.getId()), result.tracks().stream().map(SearchResult::songId).toList());
+    }
+
+    @Test void localResultsSurviveMissingApiKey() throws Exception {
+        User musician = newMusician();
+        Song song = newSong(musician, newArtist(musician), true);
+        SearchService.Results result = service(q -> { throw new IllegalStateException("No client ID"); }).search(song.getTitle());
+        assertTrue(result.jamendoUnavailable());
+        assertEquals(song.getId(), result.tracks().getFirst().songId());
+    }
+
+    @Test void searchesByArtistAndExcludesPrivateSongs() throws Exception {
+        User musician = newMusician();
+        Artist artist = newArtist(musician);
+        Song visible = newSong(musician, artist, true);
+        newSong(musician, artist, false);
+        SearchService.Results result = service(q -> List.of()).search(artist.getName());
+        assertEquals(1, result.tracks().size());
+        assertEquals(visible.getId(), result.tracks().getFirst().songId());
+        assertEquals(artist.getName(), result.tracks().getFirst().artist());
+    }
+
+    @Test void blankQueryDoesNotCallApi() throws Exception {
+        SearchService service = service(q -> { fail("API should not be called"); return List.of(); });
+        assertTrue(service.search("  ").tracks().isEmpty());
+        assertTrue(service.search(null).tracks().isEmpty());
+    }
+}
