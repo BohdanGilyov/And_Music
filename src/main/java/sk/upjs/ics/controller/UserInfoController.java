@@ -9,17 +9,25 @@ import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.stage.Stage;
+import javafx.stage.Modality;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.ui.LanguageManager;
 
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Locale;
+import java.util.function.Consumer;
+import sk.upjs.ics.Factory;
+import sk.upjs.ics.service.UserService;
 
 public class UserInfoController {
 
     @FXML
     private Button themeButton;
+    @FXML
+    private Button becomeMusicianButton;
+    @FXML
+    private Button manageArtistsButton;
 
     @FXML
     private void initialize() {
@@ -48,6 +56,12 @@ public class UserInfoController {
     private Label createdAtLabel;
 
     private User user;
+    private Consumer<User> onUserChanged;
+    private final UserService userService = Factory.INSTANCE.getUserService();
+
+    public void setOnUserChanged(Consumer<User> onUserChanged) {
+        this.onUserChanged = onUserChanged;
+    }
 
     public void setUser(User user) {
         this.user = Objects.requireNonNull(user, "user");
@@ -62,6 +76,54 @@ public class UserInfoController {
         createdAtLabel.setText(user.getCreatedAt() == null
                 ? LanguageManager.text("account.notAvailable")
                 : user.getCreatedAt().toLocalDate().toString());
+        boolean musician = user.getRole() != null && user.getRole() != User.Role.LISTENER;
+        becomeMusicianButton.setVisible(!musician);
+        becomeMusicianButton.setManaged(!musician);
+        manageArtistsButton.setVisible(musician);
+        manageArtistsButton.setManaged(musician);
+    }
+
+    @FXML
+    private void handleBecomeMusician() {
+        if (user == null || user.getId() == null) return;
+        try {
+            user = userService.becomeArtist(user.getId());
+            setUser(user);
+            if (onUserChanged != null) onUserChanged.accept(user);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            showError(LanguageManager.text("account.operationFailed"), e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleOpenArtistManagement() {
+        if (user == null || user.getId() == null) return;
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/ArtistManagement.fxml"));
+            loader.setResources(LanguageManager.getBundle());
+            Parent view = loader.load();
+            ArtistManagementController controller = loader.getController();
+            controller.setUser(user);
+            Stage stage = new Stage();
+            stage.setTitle(LanguageManager.text("artist.management.title"));
+            stage.setScene(ThemeManager.createScene(view));
+            stage.initOwner(usernameLabel.getScene().getWindow());
+            stage.initModality(Modality.WINDOW_MODAL);
+            stage.show();
+        } catch (IOException | RuntimeException e) {
+            showError(LanguageManager.text("artist.management.failed"), e.getMessage());
+        }
+    }
+
+    private void showError(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        ThemeManager.apply(alert.getDialogPane());
+        LanguageManager.localizeAlertButtons(alert);
+        alert.initOwner(usernameLabel.getScene().getWindow());
+        alert.setTitle(title);
+        alert.setHeaderText(title);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 
     @FXML

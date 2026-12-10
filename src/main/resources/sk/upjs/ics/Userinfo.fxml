@@ -58,8 +58,14 @@
         </VBox>
     </VBox>
 
-    <Button fx:id="themeButton" onAction="#handleToggleTheme" text="%theme.toggle"
-            style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-cursor: hand;"/>
+    <HBox alignment="CENTER" maxWidth="360.0" spacing="12.0">
+        <Button fx:id="themeButton" onAction="#handleToggleTheme" text="%theme.toggle"
+                style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-cursor: hand;"/>
+        <Button fx:id="becomeMusicianButton" onAction="#handleBecomeMusician" text="%account.becomeMusician"
+                style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-cursor: hand;"/>
+        <Button fx:id="manageArtistsButton" onAction="#handleOpenArtistManagement" text="%account.manageArtists"
+                style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-cursor: hand;"/>
+    </HBox>
     <HBox alignment="CENTER" maxWidth="360.0" spacing="12.0">
         <Button onAction="#handleClose" prefHeight="40.0" prefWidth="145.0"
                 style="-fx-background-color: -music-border; -fx-background-radius: 8; -fx-text-fill: -music-text; -fx-cursor: hand;"

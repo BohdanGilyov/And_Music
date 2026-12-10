@@ -191,6 +191,7 @@ public class MainController {
             Parent view = loader.load();
             UserInfoController controller = loader.getController();
             controller.setUser(user);
+            controller.setOnUserChanged(updated -> setUser(updated));
             Stage stage = new Stage();
             stage.setTitle("Account - &Music");
             stage.setScene(ThemeManager.createScene(view));

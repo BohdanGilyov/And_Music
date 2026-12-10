@@ -11,7 +11,7 @@ public class MusicApp extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
-        var loader = new FXMLLoader(getClass().getResource("Login.fxml"));
+        var loader = new FXMLLoader(getClass().getResource("ArtistManagement.fxml"));
         loader.setResources(LanguageManager.getBundle());
         Parent rootPane = loader.load();
         var scene = ThemeManager.createScene(rootPane);
