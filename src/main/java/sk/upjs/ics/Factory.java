@@ -32,6 +32,8 @@ public enum Factory {
     private DiscoverService discoverService;
     private SearchService searchService;
     private PlaybackService playbackService;
+    private AudioStorageService audioStorageService;
+    private SongUploadService songUploadService;
 
     public synchronized AlbumDAO getAlbumDAO() {
         if (albumDAO == null) albumDAO = new PostgresAlbumDAO();
@@ -133,5 +135,14 @@ public enum Factory {
         if (playbackService == null) playbackService = new PlaybackService(getMusicService(),
                 getSongService(), getPlaybackHistoryService(), getUserService());
         return playbackService;
+    }
+    public synchronized AudioStorageService getAudioStorageService() {
+        if (audioStorageService == null) audioStorageService = new AudioStorageService();
+        return audioStorageService;
+    }
+    public synchronized SongUploadService getSongUploadService() {
+        if (songUploadService == null) songUploadService = new SongUploadService(
+                getAudioStorageService(), getSongService(), getArtistService());
+        return songUploadService;
     }
 }
