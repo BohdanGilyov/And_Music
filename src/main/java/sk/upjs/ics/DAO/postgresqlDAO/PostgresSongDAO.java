@@ -16,17 +16,14 @@ public class PostgresSongDAO implements SongDAO {
     public Song findById(Long id) {
         return findOne("SELECT * FROM songs WHERE id = ?", id);
     }
-
     @Override
     public Song findByJamendoId(long jamendoId) {
         return findOne("SELECT * FROM songs WHERE jamendo_id = ?", jamendoId);
     }
-
     @Override
     public List<Song> findAllPublic() {
         return jdbcTemplate.query("SELECT * FROM songs WHERE is_public = TRUE ORDER BY title, id", PostgresSongDAO::mapSong);
     }
-
     @Override
     public List<Song> search(String query) {
         return jdbcTemplate.query("""
@@ -40,7 +37,6 @@ public class PostgresSongDAO implements SongDAO {
                 ORDER BY s.title, s.id
                 """, PostgresSongDAO::mapSong, query, query, query);
     }
-
     @Override
     public List<Song> findByArtist(String artistName) {
         return jdbcTemplate.query("""
@@ -49,7 +45,6 @@ public class PostgresSongDAO implements SongDAO {
                 ORDER BY s.title, s.id
                 """, PostgresSongDAO::mapSong, artistName);
     }
-
     @Override
     public List<Song> findByAlbum(String albumTitle) {
         return jdbcTemplate.query("""
@@ -58,7 +53,6 @@ public class PostgresSongDAO implements SongDAO {
                 ORDER BY s.title, s.id
                 """, PostgresSongDAO::mapSong, albumTitle);
     }
-
     @Override
     public List<Song> findByGenre(String genreName) {
         return jdbcTemplate.query("""
@@ -67,7 +61,6 @@ public class PostgresSongDAO implements SongDAO {
                 ORDER BY s.title, s.id
                 """, PostgresSongDAO::mapSong, genreName);
     }
-
     @Override
     public List<Song> findByMood(String moodName) {
         return jdbcTemplate.query("""
@@ -76,7 +69,13 @@ public class PostgresSongDAO implements SongDAO {
                 ORDER BY s.title, s.id
                 """, PostgresSongDAO::mapSong, moodName);
     }
-
+    @Override
+    public List<Song> findLocalByArtistId(long artistId) {
+        return jdbcTemplate.query("""
+                SELECT * FROM songs WHERE artist_id = ? AND jamendo_id IS NULL
+                ORDER BY title, id
+                """, PostgresSongDAO::mapSong, artistId);
+    }
     @Override
     public Song create(Song song) {
         return findOne("""
@@ -85,7 +84,6 @@ public class PostgresSongDAO implements SongDAO {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
                 """, song.getJamendoId(), song.getArtistId(), song.getAlbumId(), song.getGenreId(), song.getMoodId(), song.getTitle(), song.getDurationSeconds(), song.getCoverUrl(), song.getLocalAudioPath(), song.getAudioUrl(), song.getLicenseUrl(), song.getJamendoPageUrl(), song.getUploadedByUserId(), song.isPublic());
     }
-
     @Override
     public Song update(Song song) {
         Song updated = findOne("""
@@ -93,25 +91,18 @@ public class PostgresSongDAO implements SongDAO {
                     cover_url = ?, local_audio_path = ?, audio_url = ?, license_url = ?, jamendo_page_url = ?, uploaded_by_user_id = ?, is_public = ?
                 WHERE id = ? RETURNING *
                 """, song.getJamendoId(), song.getArtistId(), song.getAlbumId(), song.getGenreId(), song.getMoodId(), song.getTitle(), song.getDurationSeconds(), song.getCoverUrl(), song.getLocalAudioPath(), song.getAudioUrl(), song.getLicenseUrl(), song.getJamendoPageUrl(), song.getUploadedByUserId(), song.isPublic(), song.getId());
-        if (updated == null) {
-            throw new IllegalArgumentException("Song not found.");
-        }
+        if (updated == null) throw new IllegalArgumentException("Song not found.");
         return updated;
     }
-
     @Override
     public void delete(Long id) {
         jdbcTemplate.update("DELETE FROM songs WHERE id = ?", id);
     }
-
     private Song findOne(String sql, Object... args) {
         List<Song> rows = jdbcTemplate.query(sql, PostgresSongDAO::mapSong, args);
-        if (rows.size() > 1) {
-            throw new IllegalStateException("Multiple song rows match the query.");
-        }
+        if (rows.size() > 1) throw new IllegalStateException("Multiple song rows match the query.");
         return rows.isEmpty() ? null : rows.get(0);
     }
-
     static Song mapSong(ResultSet rs, int rowNum) throws SQLException {
         Song value = new Song();
         value.setId(rs.getLong("id"));
@@ -133,5 +124,4 @@ public class PostgresSongDAO implements SongDAO {
         value.setUpdatedAt(rs.getObject("updated_at", OffsetDateTime.class));
         return value;
     }
-
 }

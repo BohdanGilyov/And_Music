@@ -1,9 +1,15 @@
 package sk.upjs.ics.service;
 
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import sk.upjs.ics.DAO.*;
+import sk.upjs.ics.DatabaseConnection;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.*;
 import java.util.List;
+import java.util.Objects;
 
 public class SongService {
     private final SongDAO songDAO = Factory.INSTANCE.getSongDAO();
@@ -12,6 +18,10 @@ public class SongService {
     private final MoodDAO moodDAO = Factory.INSTANCE.getMoodDAO();
     private final ArtistService artistService = Factory.INSTANCE.getArtistService();
     private final UserService userService = Factory.INSTANCE.getUserService();
+    private final AudioStorageService storage;
+
+    public SongService() { this(Factory.INSTANCE.getAudioStorageService()); }
+    public SongService(AudioStorageService storage) { this.storage = Objects.requireNonNull(storage); }
 
     public List<Song> getPublicSongs() { return songDAO.findAllPublic(); }
     public List<Genre> getGenres() { return genreDAO.findAll(); }
@@ -31,6 +41,10 @@ public class SongService {
     public List<Song> findByMood(String mood) {
         return mood == null || mood.isBlank() ? List.of() : songDAO.findByMood(mood.trim());
     }
+    public List<Song> getManagedSongs(long userId, long artistId) {
+        artistService.requireManagedArtist(userId, artistId);
+        return songDAO.findLocalByArtistId(artistId);
+    }
     public Song getSongById(long userId, long songId) {
         userService.requireActiveUser(userId);
         Song song = songDAO.findById(songId);
@@ -44,7 +58,7 @@ public class SongService {
         userService.requireActiveUser(userId);
         return song.isPublic() || artistService.managesArtist(userId, song.getArtistId());
     }
-    // Metadata only: the upload step will copy the actual audio file.
+    // Metadata only; GUI uploads must use SongUploadService.upload().
     public Song createLocalSong(long userId, Song song) {
         if (song == null || song.getId() != null || song.getJamendoId() != null) {
             throw new IllegalArgumentException("A new local song is required.");
@@ -63,6 +77,16 @@ public class SongService {
     public Song updateSong(long userId, long songId, String title, Long albumId,
                            Long genreId, Long moodId, boolean isPublic) {
         Song song = requireManagedLocalSong(userId, songId);
+        return updateMetadata(song, title, albumId, genreId, moodId, isPublic);
+    }
+    public Song updateSong(long userId, long songId, String title, Long albumId,
+                           Long genreId, Long moodId, String coverUrl, boolean isPublic) {
+        Song song = requireManagedLocalSong(userId, songId);
+        song.setCoverUrl(coverUrl == null || coverUrl.isBlank() ? null : coverUrl.trim());
+        return updateMetadata(song, title, albumId, genreId, moodId, isPublic);
+    }
+    private Song updateMetadata(Song song, String title, Long albumId,
+                                Long genreId, Long moodId, boolean isPublic) {
         song.setTitle(title);
         song.setAlbumId(albumId);
         song.setGenreId(genreId);
@@ -72,8 +96,18 @@ public class SongService {
         return songDAO.update(song);
     }
     public void deleteSong(long userId, long songId) {
-        requireManagedLocalSong(userId, songId);
-        songDAO.delete(songId);
+        TransactionTemplate transaction = new TransactionTemplate(
+                new DataSourceTransactionManager(DatabaseConnection.getDataSource()));
+        transaction.executeWithoutResult(status -> {
+            Song song = requireManagedLocalSong(userId, songId);
+            songDAO.delete(songId);
+            // Delete the file only after the actual database transaction commits.
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() {
+                    storage.cleanup(song.getLocalAudioPath());
+                }
+            });
+        });
     }
     private Song requireManagedLocalSong(long userId, long songId) {
         Song song = songDAO.findById(songId);
