@@ -26,6 +26,7 @@ import sk.upjs.ics.model.User;
 import sk.upjs.ics.player.AudioPlayer;
 import sk.upjs.ics.service.MusicService;
 import sk.upjs.ics.service.PlaylistService;
+import sk.upjs.ics.ui.LanguageManager;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -76,34 +77,37 @@ public class SearchController {
     }
 
     public void showPlaybackError(String message) {
-        String detail = message == null ? "The track could not be played." : message;
-        searchStatusLabel.setText("Playback failed: " + detail);
+        String detail = message == null
+                ? LanguageManager.text("search.playbackDetail") : message;
+        searchStatusLabel.setText(LanguageManager.text("search.playbackFailed", detail));
     }
 
     @FXML
     private void initialize() {
-        searchStatusLabel.setText("Search Jamendo's catalog.");
+        searchStatusLabel.setText(LanguageManager.text("search.prompt"));
     }
 
     private void performSearch(String rawQuery) {
         String query = rawQuery == null ? "" : rawQuery.trim();
-        queryLabel.setText(query.isEmpty() ? "Search results" : "Results for \"" + query + "\"");
+        queryLabel.setText(query.isEmpty()
+                ? LanguageManager.text("search.title")
+                : LanguageManager.text("search.resultsFor", query));
         if (query.isEmpty()) {
             cancelActiveSearch();
             searchResultsContainer.getChildren().clear();
-            searchStatusLabel.setText("Please enter a song or artist name.");
+            searchStatusLabel.setText(LanguageManager.text("search.enterQuery"));
             return;
         }
 
         cancelActiveSearch();
         searchResultsContainer.getChildren().clear();
-        searchStatusLabel.setText("Searching...");
+        searchStatusLabel.setText(LanguageManager.text("search.searching"));
 
         final MusicService musicService;
         try {
             musicService = Factory.INSTANCE.getMusicService();
         } catch (IllegalStateException e) {
-            searchStatusLabel.setText("Search is unavailable: " + e.getMessage());
+            searchStatusLabel.setText(LanguageManager.text("search.unavailable", e.getMessage()));
             return;
         }
 
@@ -122,9 +126,9 @@ public class SearchController {
 
             List<JamendoTrack> tracks = searchTask.getValue();
             if (tracks.isEmpty()) {
-                searchStatusLabel.setText("No tracks found.");
+                searchStatusLabel.setText(LanguageManager.text("search.none"));
             } else {
-                searchStatusLabel.setText("Found " + tracks.size() + " tracks.");
+                searchStatusLabel.setText(LanguageManager.text("search.count", tracks.size()));
                 tracks.forEach(track ->
                         searchResultsContainer.getChildren().add(createTrackRow(track)));
             }
@@ -138,15 +142,15 @@ public class SearchController {
 
             Throwable error = searchTask.getException();
             String detail = error == null || error.getMessage() == null
-                    ? "Unknown error"
+                    ? LanguageManager.text("search.unknownError")
                     : error.getMessage();
-            searchStatusLabel.setText("Search failed: " + detail);
+            searchStatusLabel.setText(LanguageManager.text("search.failed", detail));
             activeSearchTask = null;
         });
 
         searchTask.setOnCancelled(event -> {
             if (activeSearchTask == searchTask) {
-                searchStatusLabel.setText("Search cancelled.");
+                searchStatusLabel.setText(LanguageManager.text("search.cancelled"));
                 activeSearchTask = null;
             }
         });
@@ -165,11 +169,13 @@ public class SearchController {
 
     private HBox createTrackRow(JamendoTrack track) {
         VBox trackDetails = new VBox(4.0);
-        Label nameLabel = new Label(displayValue(track.name(), "Untitled track"));
+        Label nameLabel = new Label(displayValue(track.name(),
+                LanguageManager.text("search.track.untitled")));
         nameLabel.setStyle("-fx-text-fill: -music-text; -fx-font-size: 14px; -fx-font-weight: bold;");
         nameLabel.setWrapText(true);
 
-        String metadata = displayValue(track.artistName(), "Unknown artist");
+        String metadata = displayValue(track.artistName(),
+                LanguageManager.text("search.track.unknownArtist"));
         if (track.albumName() != null && !track.albumName().isBlank()) {
             metadata += "  |  " + track.albumName();
         }
@@ -184,13 +190,13 @@ public class SearchController {
         Label durationLabel = new Label(formatDuration(track.duration()));
         durationLabel.setStyle("-fx-text-fill: -music-secondary; -fx-font-size: 12px;");
 
-        Button playButton = new Button("Play");
+        Button playButton = new Button(LanguageManager.text("search.play"));
         playButton.setDisable(track.audio() == null || track.audio().isBlank());
         playButton.setStyle("-fx-background-color: -music-accent; -fx-text-fill: -music-on-accent;"
                 + "-fx-font-weight: bold; -fx-background-radius: 16; -fx-cursor: hand;");
         playButton.setOnAction(event -> playTrack(track));
 
-        Button addButton = new Button("Add to playlist");
+        Button addButton = new Button(LanguageManager.text("search.add"));
         addButton.setStyle("-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text;"
                 + "-fx-background-radius: 16; -fx-cursor: hand;");
         addButton.setOnAction(event -> choosePlaylist(track, addButton));
@@ -205,13 +211,13 @@ public class SearchController {
 
     private void choosePlaylist(JamendoTrack track, Button addButton) {
         if (user == null || user.getId() == null || user.getId() <= 0) {
-            searchStatusLabel.setText("Sign in with a saved account to use playlists.");
+            searchStatusLabel.setText(LanguageManager.text("search.loginRequired"));
             return;
         }
 
-        addButton.setText("Add to playlist");
+        addButton.setText(LanguageManager.text("search.add"));
         addButton.setDisable(true);
-        searchStatusLabel.setText("Loading your playlists...");
+        searchStatusLabel.setText(LanguageManager.text("search.loadingPlaylists"));
 
         Task<List<Playlist>> task = new Task<>() {
             @Override
@@ -226,17 +232,20 @@ public class SearchController {
             addButton.setDisable(false);
             List<Playlist> playlists = task.getValue();
             if (playlists.isEmpty()) {
-                searchStatusLabel.setText("No playlists found. Create a playlist first.");
+                searchStatusLabel.setText(LanguageManager.text("search.noPlaylists"));
                 return;
             }
 
             Dialog<Playlist> dialog = new Dialog<>();
             ThemeManager.apply(dialog.getDialogPane());
-            dialog.setTitle("Add to playlist");
+            dialog.setTitle(LanguageManager.text("search.dialog.addTitle"));
             dialog.initOwner(searchResultsContainer.getScene().getWindow());
-            dialog.setHeaderText("Choose a playlist for \"" + track.name() + "\".");
-            ButtonType addButtonType = new ButtonType("Add", ButtonBar.ButtonData.OK_DONE);
-            dialog.getDialogPane().getButtonTypes().addAll(addButtonType, ButtonType.CANCEL);
+            dialog.setHeaderText(LanguageManager.text("search.dialog.choose", track.name()));
+            ButtonType addButtonType = new ButtonType(
+                    LanguageManager.text("search.dialog.add"), ButtonBar.ButtonData.OK_DONE);
+            ButtonType cancelButton = new ButtonType(
+                    LanguageManager.text("common.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+            dialog.getDialogPane().getButtonTypes().addAll(addButtonType, cancelButton);
 
             ListView<Playlist> playlistChoices = new ListView<>(
                     FXCollections.observableArrayList(playlists));
@@ -248,7 +257,8 @@ public class SearchController {
                     setText(empty || playlist == null
                             ? null
                             : playlist.getName()
-                            + (playlist.isPublic() ? "  •  Public" : ""));
+                            + (playlist.isPublic()
+                            ? "  •  " + LanguageManager.text("search.public") : ""));
                 }
             });
             playlistChoices.getSelectionModel().selectFirst();
@@ -264,8 +274,8 @@ public class SearchController {
         task.setOnFailed(event -> {
             activePlaylistTasks.remove(task);
             addButton.setDisable(false);
-            searchStatusLabel.setText("Could not load playlists: "
-                    + errorMessage(task.getException()));
+            searchStatusLabel.setText(LanguageManager.text(
+                    "search.loadPlaylistsFailed", errorMessage(task.getException())));
         });
 
         task.setOnCancelled(event -> {
@@ -280,12 +290,12 @@ public class SearchController {
             Playlist playlist,
             Button addButton) {
         if (playlist.getId() == null) {
-            searchStatusLabel.setText("The selected playlist has no saved ID.");
+            searchStatusLabel.setText(LanguageManager.text("search.invalidPlaylist"));
             return;
         }
 
         addButton.setDisable(true);
-        searchStatusLabel.setText("Adding track to \"" + playlist.getName() + "\"...");
+        searchStatusLabel.setText(LanguageManager.text("search.adding", playlist.getName()));
         long userId = user.getId();
         long playlistId = playlist.getId();
 
@@ -302,16 +312,16 @@ public class SearchController {
         task.setOnSucceeded(event -> {
             activePlaylistTasks.remove(task);
             addButton.setDisable(false);
-            addButton.setText("Added");
-            searchStatusLabel.setText("Added \"" + track.name()
-                    + "\" to \"" + playlist.getName() + "\".");
+            addButton.setText(LanguageManager.text("search.added"));
+            searchStatusLabel.setText(LanguageManager.text(
+                    "search.addedTrack", track.name(), playlist.getName()));
         });
 
         task.setOnFailed(event -> {
             activePlaylistTasks.remove(task);
             addButton.setDisable(false);
-            searchStatusLabel.setText("Could not add track: "
-                    + errorMessage(task.getException()));
+            searchStatusLabel.setText(LanguageManager.text(
+                    "search.addFailed", errorMessage(task.getException())));
         });
 
         task.setOnCancelled(event -> {
@@ -329,22 +339,23 @@ public class SearchController {
 
     private String errorMessage(Throwable error) {
         return error == null || error.getMessage() == null
-                ? "Unknown error"
+                ? LanguageManager.text("search.unknownError")
                 : error.getMessage();
     }
 
     private void playTrack(JamendoTrack track) {
-        String title = displayValue(track.name(), "Untitled track");
-        String artist = displayValue(track.artistName(), "Unknown artist");
+        String title = displayValue(track.name(), LanguageManager.text("search.track.untitled"));
+        String artist = displayValue(track.artistName(),
+                LanguageManager.text("search.track.unknownArtist"));
         try {
             audioPlayer.play(track.audio());
-            searchStatusLabel.setText("Playing: " + title);
+            searchStatusLabel.setText(LanguageManager.text("search.playing", title));
             onTrackStarted.accept(title, artist);
         } catch (IllegalArgumentException | IllegalStateException | MediaException e) {
             String detail = e.getMessage() == null
-                    ? "The track could not be played."
+                    ? LanguageManager.text("search.playbackDetail")
                     : e.getMessage();
-            searchStatusLabel.setText("Playback failed: " + detail);
+            searchStatusLabel.setText(LanguageManager.text("search.playbackFailed", detail));
         }
     }
 
@@ -354,7 +365,7 @@ public class SearchController {
 
     private String formatDuration(int durationSeconds) {
         if (durationSeconds <= 0) {
-            return "N/A";
+            return LanguageManager.text("playlist.notAvailable");
         }
         return String.format(Locale.ROOT, "%d:%02d",
                 durationSeconds / 60, durationSeconds % 60);

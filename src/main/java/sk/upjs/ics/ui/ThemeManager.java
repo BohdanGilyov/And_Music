@@ -41,7 +41,8 @@ public final class ThemeManager {
     }
 
     public static void bindToggle(Button button) {
-        button.textProperty().bind(light.map(value -> value ? "Dark theme" : "Light theme"));
+        button.textProperty().bind(light.map(value -> LanguageManager.text(
+                value ? "theme.dark" : "theme.light")));
     }
 
     private static void update(Parent root) {

@@ -10,6 +10,7 @@ import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.User;
+import sk.upjs.ics.ui.LanguageManager;
 
 public class RegisterController {
 
@@ -40,12 +41,12 @@ public class RegisterController {
 
         if (username.isBlank() || email.isBlank()
                 || password.isBlank() || confirmation.isBlank()) {
-            messageLabel.setText("Fill in all fields.");
+            messageLabel.setText(LanguageManager.text("register.error.required"));
             return;
         }
 
         if (!password.equals(confirmation)) {
-            messageLabel.setText("Passwords do not match.");
+            messageLabel.setText(LanguageManager.text("register.error.passwordMismatch"));
             return;
         }
 
@@ -53,22 +54,23 @@ public class RegisterController {
             User registeredUser = Factory.INSTANCE.getRegisterService()
                     .register(username, email, password);
             if (registeredUser == null) {
-                messageLabel.setText("Account could not be created.");
+                messageLabel.setText(LanguageManager.text("register.error.failed"));
                 return;
             }
 
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
             ThemeManager.apply(alert.getDialogPane());
+            LanguageManager.localizeAlertButtons(alert);
             alert.initOwner(usernameField.getScene().getWindow());
-            alert.setTitle("Registration complete");
+            alert.setTitle(LanguageManager.text("register.success.title"));
             alert.setHeaderText(null);
-            alert.setContentText("Your account has been created. You can now log in.");
+            alert.setContentText(LanguageManager.text("register.success.message"));
             alert.showAndWait();
             closeWindow();
         } catch (IllegalArgumentException e) {
-            messageLabel.setText(e.getMessage());
+            messageLabel.setText(localizeRegistrationError(e.getMessage()));
         } catch (UnsupportedOperationException e) {
-            messageLabel.setText("Registration storage is not implemented yet.");
+            messageLabel.setText(LanguageManager.text("register.error.unavailable"));
         }
     }
 
@@ -80,5 +82,21 @@ public class RegisterController {
     private void closeWindow() {
         Stage stage = (Stage) usernameField.getScene().getWindow();
         stage.close();
+    }
+
+    private String localizeRegistrationError(String message) {
+        String key = switch (message == null ? "" : message) {
+            case "Username must not be empty." -> "register.validation.usernameRequired";
+            case "Email must not be empty." -> "register.validation.emailRequired";
+            case "Password must not be empty." -> "register.validation.passwordRequired";
+            case "Password must contain at least 8 characters."
+                    -> "register.validation.passwordShort";
+            case "Username is already taken." -> "register.validation.usernameTaken";
+            case "Email is already registered." -> "register.validation.emailTaken";
+            default -> null;
+        };
+        return key == null
+                ? (message == null ? LanguageManager.text("register.error.failed") : message)
+                : LanguageManager.text(key);
     }
 }

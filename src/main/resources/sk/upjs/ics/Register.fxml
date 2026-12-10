@@ -24,21 +24,21 @@
         </font>
     </Text>
     <Label style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -music-text;"
-           text="Create your account"/>
+           text="%register.title"/>
     <Label style="-fx-font-size: 13px; -fx-text-fill: -music-muted;"
-           text="Join &amp;Music and start listening"/>
+           text="%register.subtitle"/>
 
     <TextField fx:id="usernameField" maxWidth="360.0" prefHeight="42.0"
-               promptText="Username"
+               promptText="%register.username.prompt"
                style="-fx-background-color: -music-input; -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; -fx-background-radius: 8px;"/>
     <TextField fx:id="emailField" maxWidth="360.0" prefHeight="42.0"
-               promptText="Email"
+               promptText="%register.email.prompt"
                style="-fx-background-color: -music-input; -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; -fx-background-radius: 8px;"/>
     <PasswordField fx:id="passwordField" maxWidth="360.0" prefHeight="42.0"
-                   promptText="Password (at least 8 characters)"
+                   promptText="%register.password.prompt"
                    style="-fx-background-color: -music-input; -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; -fx-background-radius: 8px;"/>
     <PasswordField fx:id="confirmPasswordField" maxWidth="360.0" prefHeight="42.0"
-                   promptText="Confirm password"
+                   promptText="%register.confirm.prompt"
                    style="-fx-background-color: -music-input; -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; -fx-background-radius: 8px;"/>
 
     <Label fx:id="messageLabel" minHeight="18.0"
@@ -48,9 +48,9 @@
     <HBox alignment="CENTER" maxWidth="360.0" spacing="12.0">
         <Button onAction="#handleCancel" prefHeight="42.0" prefWidth="150.0"
                 style="-fx-background-color: -music-border; -fx-text-fill: -music-text; -fx-background-radius: 8px; -fx-cursor: hand;"
-                text="Cancel"/>
+                text="%register.cancel"/>
         <Button onAction="#handleCreateAccount" prefHeight="42.0" prefWidth="198.0"
                 style="-fx-background-color: -music-accent; -fx-text-fill: -music-on-accent; -fx-font-weight: bold; -fx-background-radius: 8px; -fx-cursor: hand;"
-                text="Create account"/>
+                text="%register.create"/>
     </HBox>
 </VBox>

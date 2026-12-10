@@ -5,6 +5,7 @@ import sk.upjs.ics.ui.ThemeManager;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
@@ -18,6 +19,7 @@ import sk.upjs.ics.model.Playlist;
 import sk.upjs.ics.model.Song;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.service.PlaylistService;
+import sk.upjs.ics.ui.LanguageManager;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -62,7 +64,8 @@ public class PlaylistController {
                 super.updateItem(playlist, empty);
                 setText(empty || playlist == null
                         ? null
-                        : playlist.getName() + (playlist.isPublic() ? "  •  Public" : ""));
+                        : playlist.getName() + (playlist.isPublic()
+                        ? "  •  " + LanguageManager.text("search.public") : ""));
             }
         });
         songListView.setCellFactory(list -> new ListCell<>() {
@@ -72,7 +75,8 @@ public class PlaylistController {
                 if (empty || song == null) {
                     setText(null);
                 } else {
-                    String title = song.getTitle() == null ? "Untitled track" : song.getTitle();
+                    String title = song.getTitle() == null
+                            ? LanguageManager.text("playlist.untitled") : song.getTitle();
                     Integer duration = song.getDurationSeconds();
                     setText(duration == null ? title : title + "  •  " + formatDuration(duration));
                 }
@@ -100,7 +104,7 @@ public class PlaylistController {
             newPlaylistNameField.clear();
             loadPlaylists();
             selectPlaylist(created);
-            statusLabel.setText("Playlist created.");
+            statusLabel.setText(LanguageManager.text("playlist.created"));
         } catch (IllegalArgumentException | IllegalStateException
                  | UnsupportedOperationException e) {
             showOperationError(e);
@@ -122,7 +126,7 @@ public class PlaylistController {
                     publicCheckBox.isSelected());
             loadPlaylists();
             selectPlaylist(updated);
-            statusLabel.setText("Playlist changes saved.");
+            statusLabel.setText(LanguageManager.text("playlist.saved"));
         } catch (IllegalArgumentException | IllegalStateException
                  | UnsupportedOperationException e) {
             showOperationError(e);
@@ -138,19 +142,22 @@ public class PlaylistController {
 
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
         ThemeManager.apply(confirmation.getDialogPane());
+        LanguageManager.localizeAlertButtons(confirmation);
         confirmation.initOwner(playlistListView.getScene().getWindow());
-        confirmation.setTitle("Delete playlist");
-        confirmation.setHeaderText("Delete \"" + selected.getName() + "\"?");
-        confirmation.setContentText("This action cannot be undone.");
+        confirmation.setTitle(LanguageManager.text("playlist.deleteTitle"));
+        confirmation.setHeaderText(LanguageManager.text(
+                "playlist.deleteHeader", selected.getName()));
+        confirmation.setContentText(LanguageManager.text("playlist.deleteWarning"));
         Optional<ButtonType> result = confirmation.showAndWait();
-        if (result.isEmpty() || result.get() != ButtonType.OK) {
+        if (result.isEmpty()
+                || result.get().getButtonData() != ButtonBar.ButtonData.OK_DONE) {
             return;
         }
 
         try {
             playlistService.deletePlaylist(user.getId(), selected.getId());
             loadPlaylists();
-            statusLabel.setText("Playlist deleted.");
+            statusLabel.setText(LanguageManager.text("playlist.deleted"));
         } catch (IllegalArgumentException | IllegalStateException
                  | UnsupportedOperationException e) {
             showOperationError(e);
@@ -166,7 +173,7 @@ public class PlaylistController {
     private void loadPlaylists() {
         if (!hasSavedUser()) {
             playlistListView.setItems(FXCollections.observableArrayList());
-            statusLabel.setText("Playlist storage requires a saved user account.");
+            statusLabel.setText(LanguageManager.text("playlist.savedUserRequired"));
             return;
         }
 
@@ -174,13 +181,13 @@ public class PlaylistController {
             playlistListView.setItems(FXCollections.observableArrayList(
                     playlistService.getUserPlaylists(user.getId())));
             if (playlistListView.getItems().isEmpty()) {
-                statusLabel.setText("No playlists yet. Create your first playlist.");
+                statusLabel.setText(LanguageManager.text("playlist.none"));
             } else {
-                statusLabel.setText("Select a playlist to view or edit it.");
+                statusLabel.setText(LanguageManager.text("playlist.select"));
             }
         } catch (UnsupportedOperationException e) {
             playlistListView.setItems(FXCollections.observableArrayList());
-            statusLabel.setText("Playlist storage is not implemented in the DAO yet.");
+            statusLabel.setText(LanguageManager.text("playlist.storageUnavailable"));
         }
     }
 
@@ -197,7 +204,7 @@ public class PlaylistController {
         if (!selected) {
             playlistNameField.clear();
             publicCheckBox.setSelected(false);
-            songsEmptyLabel.setText("Select a playlist to view its songs.");
+            songsEmptyLabel.setText(LanguageManager.text("playlist.selectSongs"));
             return;
         }
 
@@ -209,20 +216,20 @@ public class PlaylistController {
             boolean noSongs = songListView.getItems().isEmpty();
             songsEmptyLabel.setVisible(noSongs);
             songsEmptyLabel.setManaged(noSongs);
-            songsEmptyLabel.setText("This playlist has no songs yet.");
-            statusLabel.setText("Editing \"" + playlist.getName() + "\".");
+            songsEmptyLabel.setText(LanguageManager.text("playlist.noSongs"));
+            statusLabel.setText(LanguageManager.text("playlist.editing", playlist.getName()));
         } catch (UnsupportedOperationException e) {
-            songsEmptyLabel.setText("Song loading is not implemented in the DAO yet.");
-            statusLabel.setText("Could not load playlist songs.");
+            songsEmptyLabel.setText(LanguageManager.text("playlist.songsUnavailable"));
+            statusLabel.setText(LanguageManager.text("playlist.loadSongsFailed"));
         } catch (IllegalArgumentException e) {
             songsEmptyLabel.setText(e.getMessage());
-            statusLabel.setText("Could not load playlist songs.");
+            statusLabel.setText(LanguageManager.text("playlist.loadSongsFailed"));
         }
     }
 
     private boolean hasSavedUser() {
         if (user == null || user.getId() == null || user.getId() <= 0) {
-            statusLabel.setText("A saved user account is required to manage playlists.");
+            statusLabel.setText(LanguageManager.text("playlist.userRequired"));
             return false;
         }
         return true;
@@ -239,13 +246,13 @@ public class PlaylistController {
 
     private void showOperationError(RuntimeException error) {
         statusLabel.setText(error.getMessage() == null
-                ? "Playlist operation failed."
+                ? LanguageManager.text("playlist.operationFailed")
                 : error.getMessage());
     }
 
     private String formatDuration(int seconds) {
         if (seconds < 0) {
-            return "N/A";
+            return LanguageManager.text("playlist.notAvailable");
         }
         return String.format("%d:%02d", seconds / 60, seconds % 60);
     }

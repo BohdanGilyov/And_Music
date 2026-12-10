@@ -10,9 +10,11 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.stage.Stage;
 import sk.upjs.ics.model.User;
+import sk.upjs.ics.ui.LanguageManager;
 
 import java.io.IOException;
 import java.util.Objects;
+import java.util.Locale;
 
 public class UserInfoController {
 
@@ -51,29 +53,36 @@ public class UserInfoController {
         this.user = Objects.requireNonNull(user, "user");
         usernameLabel.setText(displayValue(user.getUsername()));
         emailLabel.setText(displayValue(user.getEmail()));
-        roleLabel.setText(user.getRole() == null ? "Not set" : user.getRole().name());
-        statusLabel.setText(user.isActive() ? "Active" : "Inactive");
+        roleLabel.setText(user.getRole() == null
+                ? LanguageManager.text("role.unknown")
+                : LanguageManager.text("role."
+                + user.getRole().name().toLowerCase(Locale.ROOT)));
+        statusLabel.setText(LanguageManager.text(
+                user.isActive() ? "account.active" : "account.inactive"));
         createdAtLabel.setText(user.getCreatedAt() == null
-                ? "Not available"
+                ? LanguageManager.text("account.notAvailable")
                 : user.getCreatedAt().toLocalDate().toString());
     }
 
     @FXML
     private void handleLogout() {
         try {
-            Parent loginView = FXMLLoader.load(
+            FXMLLoader loader = new FXMLLoader(
                     getClass().getResource("/sk/upjs/ics/Login.fxml"));
+            loader.setResources(LanguageManager.getBundle());
+            Parent loginView = loader.load();
             Stage infoStage = (Stage) usernameLabel.getScene().getWindow();
             Stage mainStage = (Stage) infoStage.getOwner();
             mainStage.setScene(ThemeManager.createScene(loginView));
-            mainStage.setTitle("Login - &Music");
+            mainStage.setTitle(LanguageManager.text("app.login.title"));
             infoStage.close();
         } catch (IOException e) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             ThemeManager.apply(alert.getDialogPane());
+            LanguageManager.localizeAlertButtons(alert);
             alert.initOwner(usernameLabel.getScene().getWindow());
-            alert.setTitle("Logout failed");
-            alert.setHeaderText("Could not open the login screen.");
+            alert.setTitle(LanguageManager.text("account.logoutFailed"));
+            alert.setHeaderText(LanguageManager.text("account.openLoginFailed"));
             alert.setContentText(e.getMessage());
             alert.showAndWait();
         }
@@ -86,6 +95,7 @@ public class UserInfoController {
     }
 
     private String displayValue(String value) {
-        return value == null || value.isBlank() ? "Not provided" : value;
+        return value == null || value.isBlank()
+                ? LanguageManager.text("account.notProvided") : value;
     }
 }

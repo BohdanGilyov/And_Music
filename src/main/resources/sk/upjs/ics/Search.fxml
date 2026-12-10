@@ -20,14 +20,14 @@
             </padding>
             <Label fx:id="queryLabel"
                    style="-fx-text-fill: -music-text; -fx-font-size: 26px; -fx-font-weight: bold;"
-                   text="Search results">
+                   text="%search.title">
                 <font>
                     <Font name="System Bold" size="26.0"/>
                 </font>
             </Label>
             <Label fx:id="searchStatusLabel"
                    style="-fx-text-fill: -music-muted; -fx-font-size: 13px;"
-                   text="Search Jamendo's catalog."
+                   text="%search.prompt"
                    wrapText="true"/>
         </VBox>
     </top>

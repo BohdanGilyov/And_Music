@@ -5,6 +5,7 @@ import sk.upjs.ics.ui.ThemeManager;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
@@ -14,6 +15,7 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.User;
+import sk.upjs.ics.ui.LanguageManager;
 
 import java.io.IOException;
 
@@ -23,8 +25,64 @@ public class LoginController {
     private Button themeButton;
 
     @FXML
+    private ComboBox<String> languageBox;
+
+    @FXML
     private void initialize() {
         ThemeManager.bindToggle(themeButton);
+        languageBox.getItems().setAll(
+                LanguageManager.text("language.english"),
+                LanguageManager.text("language.slovak"),
+                LanguageManager.text("language.ukrainian"));
+        languageBox.setValue(languageForCurrentLocale());
+    }
+
+    @FXML
+    private void handleLanguageChanged() {
+        int selected = languageBox.getSelectionModel().getSelectedIndex();
+        if (selected < 0) {
+            return;
+        }
+        String languageCode = switch (selected) {
+            case 0 -> "en";
+            case 1 -> "sk";
+            case 2 -> "uk";
+            default -> throw new IllegalStateException("Unexpected language selection.");
+        };
+        if (languageCode.equals(LanguageManager.getLanguageCode())) {
+            return;
+        }
+
+        String username = usernameField.getText();
+        String password = passwordField.getText();
+        try {
+            LanguageManager.setLanguage(languageCode);
+        } catch (IllegalStateException e) {
+            errorLabel.setText(LanguageManager.text("language.saveFailed"));
+            languageBox.setValue(languageForCurrentLocale());
+            return;
+        }
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Login.fxml"));
+            loader.setResources(LanguageManager.getBundle());
+            Parent loginView = loader.load();
+            LoginController controller = loader.getController();
+            controller.usernameField.setText(username);
+            controller.passwordField.setText(password);
+            Stage stage = (Stage) usernameField.getScene().getWindow();
+            stage.setScene(ThemeManager.createScene(loginView));
+            stage.setTitle(LanguageManager.text("app.login.title"));
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not reload the login screen.", e);
+        }
+    }
+
+    private String languageForCurrentLocale() {
+        return switch (LanguageManager.getLanguageCode()) {
+            case "sk" -> LanguageManager.text("language.slovak");
+            case "uk" -> LanguageManager.text("language.ukrainian");
+            default -> LanguageManager.text("language.english");
+        };
     }
 
     @FXML
@@ -49,18 +107,19 @@ public class LoginController {
 
         errorLabel.setText("");
         if (usernameOrEmail.isEmpty() || password.isEmpty()) {
-            errorLabel.setText("Enter your username/email and password.");
+            errorLabel.setText(LanguageManager.text("login.error.required"));
             return;
         }
 
         try {
             User user = Factory.INSTANCE.getRegisterService().authenticate(usernameOrEmail, password);
             if (user == null) {
-                errorLabel.setText("Invalid username/email or password.");
+                errorLabel.setText(LanguageManager.text("login.error.invalid"));
                 return;
             }
 
             FXMLLoader mainLoader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Main.fxml"));
+            mainLoader.setResources(LanguageManager.getBundle());
             Parent mainView = mainLoader.load();
             MainController mainController = mainLoader.getController();
             mainController.setUser(user);
@@ -69,9 +128,9 @@ public class LoginController {
             stage.setScene(ThemeManager.createScene(mainView));
             stage.setTitle("&Music");
         } catch (UnsupportedOperationException e) {
-            errorLabel.setText("Login is not available yet.");
+            errorLabel.setText(LanguageManager.text("login.error.unavailable"));
         } catch (IOException e) {
-            errorLabel.setText("Could not open the main screen.");
+            errorLabel.setText(LanguageManager.text("login.error.openMain"));
         }
     }
 
@@ -80,17 +139,18 @@ public class LoginController {
         try {
             FXMLLoader loader = new FXMLLoader(
                     getClass().getResource("/sk/upjs/ics/Register.fxml"));
+            loader.setResources(LanguageManager.getBundle());
             Parent registrationView = loader.load();
 
             Stage registrationStage = new Stage();
-            registrationStage.setTitle("Create account - &Music");
+            registrationStage.setTitle(LanguageManager.text("app.register.title"));
             registrationStage.setScene(ThemeManager.createScene(registrationView));
             registrationStage.initOwner(usernameField.getScene().getWindow());
             registrationStage.initModality(Modality.WINDOW_MODAL);
             registrationStage.setResizable(false);
             registrationStage.show();
         } catch (IOException e) {
-            errorLabel.setText("Could not open the registration window.");
+            errorLabel.setText(LanguageManager.text("login.error.openRegister"));
         }
     }
 }

@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
@@ -20,20 +21,21 @@
                 <Insets bottom="24.0" left="24.0" right="20.0" top="28.0" />
             </padding>
             <VBox spacing="12.0">
-                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="MENU" />
-                <Button onAction="#handleHome" style="-fx-background-color: -music-accent-soft; -fx-background-radius: 8; -fx-text-fill: -music-accent-text; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="Home" />
-                <Label style="-fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12;" text="Discover" />
-                <Button onAction="#handleOpenPlaylists" text="Your Library"
+                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.menu" />
+                <Button onAction="#handleHome" style="-fx-background-color: -music-accent-soft; -fx-background-radius: 8; -fx-text-fill: -music-accent-text; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="%main.home" />
+                <Label style="-fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12;" text="%main.discover" />
+                <Button onAction="#handleOpenPlaylists" text="%main.library"
                         style="-fx-background-color: transparent; -fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" />
             </VBox>
             <VBox spacing="12.0">
-                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="YOUR COLLECTION" />
-                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px; -fx-padding: 0 4;" text="Playlists will appear here." wrapText="true" />
+                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.collection" />
+                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px; -fx-padding: 0 4;" text="%main.playlists.empty" wrapText="true" />
             </VBox>
             <Region VBox.vgrow="ALWAYS" />
-            <Button fx:id="themeButton" onAction="#handleToggleTheme" text="Light / Dark" maxWidth="Infinity"
+            <ComboBox fx:id="languageBox" onAction="#handleLanguageChanged" maxWidth="Infinity" />
+            <Button fx:id="themeButton" onAction="#handleToggleTheme" text="%theme.toggle" maxWidth="Infinity"
                     style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-padding: 10 12; -fx-cursor: hand;" />
-            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="Independent music, all in one place." wrapText="true" />
+            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%main.tagline" wrapText="true" />
         </VBox>
     </left>
 
@@ -50,8 +52,8 @@
                 </Text>
             </HBox>
             <HBox alignment="CENTER" maxWidth="680.0" spacing="12.0" HBox.hgrow="ALWAYS">
-                <TextField fx:id="searchField" onAction="#handleSearch" prefHeight="44.0" promptText="What would you like to play?" style="-fx-background-color: -music-input;                                   -fx-text-fill: -music-text;                                   -fx-prompt-text-fill: -music-muted;                                   -fx-background-radius: 22;                                   -fx-padding: 0 18;" HBox.hgrow="ALWAYS" />
-                <Button alignment="CENTER" minWidth="96.0" onAction="#handleSearch" prefHeight="44.0" style="-fx-background-color: -music-accent;                                -fx-text-fill: -music-on-accent;                                -fx-font-weight: bold;                                -fx-background-radius: 22;                                -fx-cursor: hand;" text="Search" />
+                <TextField fx:id="searchField" onAction="#handleSearch" prefHeight="44.0" promptText="%main.search.prompt" style="-fx-background-color: -music-input;                                   -fx-text-fill: -music-text;                                   -fx-prompt-text-fill: -music-muted;                                   -fx-background-radius: 22;                                   -fx-padding: 0 18;" HBox.hgrow="ALWAYS" />
+                <Button alignment="CENTER" minWidth="96.0" onAction="#handleSearch" prefHeight="44.0" style="-fx-background-color: -music-accent;                                -fx-text-fill: -music-on-accent;                                -fx-font-weight: bold;                                -fx-background-radius: 22;                                                -fx-cursor: hand;" text="%main.search.button" />
             </HBox>
             <Region HBox.hgrow="ALWAYS" />
                <Button fx:id="userAvatarButton" alignment="CENTER" contentDisplay="CENTER" maxHeight="44.0" maxWidth="44.0" minHeight="44.0" minWidth="44.0" onAction="#handleOpenUserInfo" prefHeight="44.0" prefWidth="82.0" style="-fx-background-color: -music-accent-soft; -fx-background-radius: 22; -fx-text-fill: -music-accent-text; -fx-font-size: 14px; -fx-font-weight: bold; -fx-cursor: hand;" text="U" />
@@ -68,32 +70,32 @@
                         </padding>
                     <HBox alignment="CENTER_LEFT" spacing="16.0">
                         <VBox spacing="8.0">
-                            <Text fx:id="greetingLabel" style="-fx-fill: -music-text;" text="Welcome">
+                            <Text fx:id="greetingLabel" style="-fx-fill: -music-text;" text="%login.welcome">
                                 <font>
                                     <Font name="System Bold" size="30.0" />
                                 </font>
                             </Text>
-                            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 14px;" text="Find something good to listen to." />
+                            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 14px;" text="%main.findMusic" />
                         </VBox>
                         <Region HBox.hgrow="ALWAYS" />
-                        <Label fx:id="roleLabel" text="LISTENER" style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-padding: 7 12; -fx-font-size: 12px;" />
+                        <Label fx:id="roleLabel" text="%role.listener" style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-padding: 7 12; -fx-font-size: 12px;" />
                     </HBox>
 
                     <VBox spacing="10.0" style="-fx-background-color: linear-gradient(to right, -music-hero-start, -music-hero-end); -fx-background-radius: 16;">
                         <padding>
                             <Insets bottom="26.0" left="26.0" right="26.0" top="26.0" />
                         </padding>
-                        <Label style="-fx-text-fill: -music-accent-text; -fx-font-size: 11px; -fx-font-weight: bold;" text="WELCOME TO &amp;MUSIC" />
-                        <Label style="-fx-text-fill: -music-text; -fx-font-size: 23px; -fx-font-weight: bold;" text="Your next favorite track is out there." wrapText="true" />
-                        <Label style="-fx-text-fill: -music-secondary; -fx-font-size: 13px;" text="Explore independent music and build a collection that sounds like you." wrapText="true" />
+                        <Label style="-fx-text-fill: -music-accent-text; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.hero.title" />
+                        <Label style="-fx-text-fill: -music-text; -fx-font-size: 23px; -fx-font-weight: bold;" text="%main.hero.headline" wrapText="true" />
+                        <Label style="-fx-text-fill: -music-secondary; -fx-font-size: 13px;" text="%main.hero.description" wrapText="true" />
                     </VBox>
 
                     <VBox spacing="14.0" style="-fx-background-color: -music-surface; -fx-background-radius: 14; -fx-border-color: -music-border; -fx-border-radius: 14;">
                         <padding>
                             <Insets bottom="22.0" left="22.0" right="22.0" top="22.0" />
                         </padding>
-                        <Label style="-fx-text-fill: -music-text; -fx-font-size: 18px; -fx-font-weight: bold;" text="Your library" />
-                        <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px;" text="Your playlists and saved tracks will show up here." wrapText="true" />
+                        <Label style="-fx-text-fill: -music-text; -fx-font-size: 18px; -fx-font-weight: bold;" text="%main.library.title" />
+                        <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px;" text="%main.library.description" wrapText="true" />
                     </VBox>
 
                     <HBox spacing="16.0">
@@ -101,15 +103,15 @@
                             <padding>
                                 <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
                             </padding>
-                            <Label style="-fx-text-fill: -music-text; -fx-font-size: 16px; -fx-font-weight: bold;" text="Discover music" />
-                            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px;" text="Search and browse the Jamendo catalog." wrapText="true" />
+                            <Label style="-fx-text-fill: -music-text; -fx-font-size: 16px; -fx-font-weight: bold;" text="%main.discover.title" />
+                            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px;" text="%main.discover.description" wrapText="true" />
                         </VBox>
                         <VBox spacing="10.0" style="-fx-background-color: -music-surface; -fx-background-radius: 14; -fx-border-color: -music-border; -fx-border-radius: 14;" HBox.hgrow="ALWAYS">
                             <padding>
                                 <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
                             </padding>
-                            <Label style="-fx-text-fill: -music-text; -fx-font-size: 16px; -fx-font-weight: bold;" text="Recently played" />
-                            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px;" text="Your listening history will appear here." wrapText="true" />
+                            <Label style="-fx-text-fill: -music-text; -fx-font-size: 16px; -fx-font-weight: bold;" text="%main.recent.title" />
+                            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px;" text="%main.recent.description" wrapText="true" />
                         </VBox>
                     </HBox>
                     </VBox>
@@ -124,11 +126,11 @@
                 <Insets bottom="14.0" left="24.0" right="24.0" top="14.0" />
             </padding>
             <VBox spacing="4.0">
-                <Label fx:id="currentTrackTitleLabel" style="-fx-text-fill: -music-text; -fx-font-size: 13px; -fx-font-weight: bold;" text="Nothing is playing" />
-                <Label fx:id="currentTrackArtistLabel" style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="Choose a track to start listening" />
+                <Label fx:id="currentTrackTitleLabel" style="-fx-text-fill: -music-text; -fx-font-size: 13px; -fx-font-weight: bold;" text="%player.empty" />
+                <Label fx:id="currentTrackArtistLabel" style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%player.choose" />
             </VBox>
             <Region HBox.hgrow="ALWAYS" />
-            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 12px;" text="PLAYER" />
+            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 12px;" text="%player.label" />
         </HBox>
     </bottom>
 </BorderPane>

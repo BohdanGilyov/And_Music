@@ -22,7 +22,7 @@
         </font>
     </Text>
     <Label style="-fx-text-fill: -music-text; -fx-font-size: 21px; -fx-font-weight: bold;"
-           text="Your account"/>
+           text="%account.title"/>
 
     <VBox maxWidth="360.0" spacing="16.0"
           style="-fx-background-color: -music-surface; -fx-background-radius: 14; -fx-border-color: -music-border; -fx-border-radius: 14;">
@@ -30,42 +30,42 @@
             <Insets bottom="22.0" left="22.0" right="22.0" top="22.0"/>
         </padding>
         <VBox spacing="4.0">
-            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="USERNAME"/>
+            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%account.username"/>
             <Label fx:id="usernameLabel" style="-fx-text-fill: -music-text; -fx-font-size: 14px;"
-                   text="Not provided" wrapText="true"/>
+                   text="%account.notProvided" wrapText="true"/>
         </VBox>
         <VBox spacing="4.0">
-            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="EMAIL"/>
+            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%account.email"/>
             <Label fx:id="emailLabel" style="-fx-text-fill: -music-text; -fx-font-size: 14px;"
-                   text="Not provided" wrapText="true"/>
+                   text="%account.notProvided" wrapText="true"/>
         </VBox>
         <HBox spacing="40.0">
             <VBox spacing="4.0">
-                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="ROLE"/>
+                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%account.role"/>
                 <Label fx:id="roleLabel" style="-fx-text-fill: -music-accent-text; -fx-font-size: 13px;"
-                       text="USER"/>
+                       text="%role.unknown"/>
             </VBox>
             <VBox spacing="4.0">
-                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="STATUS"/>
+                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%account.status"/>
                 <Label fx:id="statusLabel" style="-fx-text-fill: -music-text; -fx-font-size: 13px;"
-                       text="Active"/>
+                       text="%account.active"/>
             </VBox>
         </HBox>
         <VBox spacing="4.0">
-            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="MEMBER SINCE"/>
+            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%account.memberSince"/>
             <Label fx:id="createdAtLabel" style="-fx-text-fill: -music-text; -fx-font-size: 13px;"
-                   text="Not available"/>
+                   text="%account.notAvailable"/>
         </VBox>
     </VBox>
 
-    <Button fx:id="themeButton" onAction="#handleToggleTheme" text="Light / Dark"
+    <Button fx:id="themeButton" onAction="#handleToggleTheme" text="%theme.toggle"
             style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-cursor: hand;"/>
     <HBox alignment="CENTER" maxWidth="360.0" spacing="12.0">
         <Button onAction="#handleClose" prefHeight="40.0" prefWidth="145.0"
                 style="-fx-background-color: -music-border; -fx-background-radius: 8; -fx-text-fill: -music-text; -fx-cursor: hand;"
-                text="Close"/>
+                text="%account.close"/>
         <Button onAction="#handleLogout" prefHeight="40.0" prefWidth="175.0"
                 style="-fx-background-color: -music-accent; -fx-background-radius: 8; -fx-text-fill: -music-on-accent; -fx-font-weight: bold; -fx-cursor: hand;"
-                text="Log out"/>
+                text="%account.logout"/>
     </HBox>
 </VBox>
