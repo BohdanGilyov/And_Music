@@ -96,6 +96,29 @@ class JamendoClientTest {
     }
 
     @Test
+    void discoversPagesAndReadsMusicInfo() throws Exception {
+        respond(200, """
+                {"headers":{"code":0},"results":[{"id":"7","name":"Song","artist_id":"12",
+                 "artist_name":"Band","audio":"https://example.com/audio.mp3",
+                 "musicinfo":{"tags":{"genres":["rock","indie"],"vartags":["happy"],"instruments":["guitar"]}}}]}
+                """);
+        JamendoTrack track = dao.discover(12L, null, 60, 30, false).getFirst();
+        assertEquals(List.of("rock", "indie"), track.genres());
+        assertEquals(List.of("happy"), track.moodTags());
+        assertTrue(requestQuery.get().contains("artist_id=12"));
+        assertTrue(requestQuery.get().contains("offset=60"));
+        assertTrue(requestQuery.get().contains("limit=30"));
+        assertTrue(requestQuery.get().contains("order=popularity_week_desc"));
+        assertTrue(requestQuery.get().contains("include=musicinfo"));
+        dao.discover(null, "rock", 0, 20, false);
+        assertTrue(requestQuery.get().contains("tags=rock"));
+        assertTrue(requestQuery.get().contains("boost=popularity_week"));
+        dao.discover(null, null, 120, 20, true);
+        assertTrue(requestQuery.get().contains("order=releasedate_desc"));
+        assertThrows(IllegalArgumentException.class, () -> dao.discover(null, null, -1, 20, false));
+    }
+
+    @Test
     void testHttpError() {
         respond(503, "Unavailable");
         IOException error = assertThrows(IOException.class, () -> dao.search("rock"));

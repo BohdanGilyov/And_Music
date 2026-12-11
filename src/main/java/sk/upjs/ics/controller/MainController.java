@@ -640,18 +640,8 @@ public class MainController {
                 collectionItems.getChildren().add(homeButton(playlist.getName(), () -> openPlaylists(playlist)));
             }
         });
-        loadHome(discoverItems, () -> {
-            List<Song> songs = Factory.INSTANCE.getDiscoverService().getDailySongs(userId, 5);
-            if (!songs.isEmpty()) return describe(songs);
-            List<Song> catalog = Factory.INSTANCE.getSongService().getPublicSongs();
-            if (!catalog.isEmpty()) return describe(catalog.stream().limit(5).toList());
-            try {
-                return Factory.INSTANCE.getJamendoDAO().search("").stream()
-                        .limit(5).map(SearchResult::remote).toList();
-            } catch (IllegalStateException unavailable) {
-                return List.<SearchResult>of();
-            }
-        }, tracks -> showTracks(discoverItems, tracks, "home.noDiscover"));
+        loadHome(discoverItems, () -> Factory.INSTANCE.getDiscoverService().getDailyTracks(userId, 5, false),
+                tracks -> showTracks(discoverItems, tracks, "home.noDiscover"));
         loadRecent();
     }
 

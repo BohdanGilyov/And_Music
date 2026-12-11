@@ -33,6 +33,24 @@ class JamendoImportDAOTest extends DaoTestBase {
     }
 
     @Test
+    void importsKnownTagsWithoutOverwritingExistingMetadata() throws SQLException {
+        long trackId = externalId(), artistId = externalId();
+        JamendoTrack tagged = new JamendoTrack(trackId, "Tagged", 120, artistId, "Artist", null,
+                null, null, null, "https://example.com/audio", null, null,
+                java.util.List.of("not-in-our-catalog", "hiphop"), java.util.List.of("happy"));
+        long id = dao.save(tagged);
+        Song saved = Factory.INSTANCE.getSongDAO().findById(id);
+        assertEquals(Factory.INSTANCE.getGenreDAO().findByName("Hip Hop").getId(), saved.getGenreId());
+        assertEquals(Factory.INSTANCE.getMoodDAO().findByName("Happy").getId(), saved.getMoodId());
+        JamendoTrack untagged = new JamendoTrack(trackId, "Tagged", 120, artistId, "Artist", null,
+                null, null, null, "https://example.com/audio", null, null);
+        assertEquals(id, dao.save(untagged));
+        Song again = Factory.INSTANCE.getSongDAO().findById(id);
+        assertEquals(saved.getGenreId(), again.getGenreId());
+        assertEquals(saved.getMoodId(), again.getMoodId());
+    }
+
+    @Test
     void testImportWithoutAlbum() throws SQLException {
         JamendoTrack track = new JamendoTrack(externalId(), "Single", 0, externalId(), "Artist", null,
                 null, null, null, null, null, null);

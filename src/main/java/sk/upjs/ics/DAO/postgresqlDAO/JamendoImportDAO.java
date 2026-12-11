@@ -6,7 +6,11 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import sk.upjs.ics.DatabaseConnection;
 import sk.upjs.ics.api.JamendoTrack;
+import sk.upjs.ics.api.MusicTags;
 import java.sql.SQLException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class JamendoImportDAO {
     private final JdbcTemplate jdbcTemplate = DatabaseConnection.getJdbcTemplate();
@@ -43,19 +47,31 @@ public class JamendoImportDAO {
                 """, Long.class, track.albumId(), artistId, track.albumName(), track.albumImage());
     }
 
+    private Long matchTag(List<String> tags, boolean genre) {
+        if (tags.isEmpty()) return null;
+        Map<String, Long> catalog = new HashMap<>();
+        jdbcTemplate.query(genre ? "SELECT id, name FROM genres ORDER BY id" : "SELECT id, name FROM moods ORDER BY id",
+                rs -> { catalog.putIfAbsent(MusicTags.normalize(rs.getString("name")), rs.getLong("id")); });
+        return MusicTags.firstKnown(tags, catalog);
+    }
+
     private long saveSong(JamendoTrack track, long artistId, Long albumId) {
+        Long genreId = matchTag(track.genres(), true);
+        Long moodId = matchTag(track.moodTags(), false);
         return jdbcTemplate.queryForObject("""
                 INSERT INTO songs (jamendo_id, artist_id, album_id, title, duration_seconds,
-                    cover_url, audio_url, license_url, jamendo_page_url)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    cover_url, audio_url, license_url, jamendo_page_url, genre_id, mood_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (jamendo_id) DO UPDATE SET title = EXCLUDED.title,
                     artist_id = EXCLUDED.artist_id, album_id = EXCLUDED.album_id,
                     duration_seconds = EXCLUDED.duration_seconds, cover_url = EXCLUDED.cover_url,
                     audio_url = EXCLUDED.audio_url, license_url = EXCLUDED.license_url,
-                    jamendo_page_url = EXCLUDED.jamendo_page_url
+                    jamendo_page_url = EXCLUDED.jamendo_page_url,
+                    genre_id = COALESCE(songs.genre_id, EXCLUDED.genre_id),
+                    mood_id = COALESCE(songs.mood_id, EXCLUDED.mood_id)
                 RETURNING id
                 """, Long.class, track.id(), artistId, albumId, track.name(),
                 track.duration() > 0 ? track.duration() : null, track.image(),
-                track.audio(), track.licenseUrl(), track.shareUrl());
+                track.audio(), track.licenseUrl(), track.shareUrl(), genreId, moodId);
     }
 }

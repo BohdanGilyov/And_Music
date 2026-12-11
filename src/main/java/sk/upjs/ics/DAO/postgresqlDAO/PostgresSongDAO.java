@@ -21,6 +21,13 @@ public class PostgresSongDAO implements SongDAO {
         return findOne("SELECT * FROM songs WHERE jamendo_id = ?", jamendoId);
     }
     @Override
+    public List<Song> findByJamendoIds(List<Long> ids) {
+        if (ids.isEmpty()) return List.of();
+        String parameters = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        return jdbcTemplate.query("SELECT * FROM songs WHERE jamendo_id IN (" + parameters + ")",
+                PostgresSongDAO::mapSong, ids.toArray());
+    }
+    @Override
     public List<Song> findAllPublic() {
         return jdbcTemplate.query("SELECT * FROM songs WHERE is_public = TRUE ORDER BY title, id", PostgresSongDAO::mapSong);
     }

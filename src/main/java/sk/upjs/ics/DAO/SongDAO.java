@@ -7,6 +7,10 @@ public interface SongDAO {
     List<Song> search(String query);
     Song findById(Long id);
     Song findByJamendoId(long jamendoId);
+    // Internal lookup includes private songs so Discover cannot reveal them as remote results.
+    default List<Song> findByJamendoIds(List<Long> ids) {
+        return ids.stream().distinct().map(this::findByJamendoId).filter(java.util.Objects::nonNull).toList();
+    }
     List<Song> findAllPublic();
     List<Song> findByArtist(String artistName);
     List<Song> findPublicByAlbumId(long albumId);

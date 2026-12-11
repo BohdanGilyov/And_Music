@@ -21,7 +21,7 @@
             <HBox alignment="CENTER_LEFT" spacing="16.0">
                 <Label text="%title" style="-fx-text-fill: -music-text; -fx-font-size: 26px; -fx-font-weight: bold;"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button fx:id="refreshButton" onAction="#load" text="%refresh"
+                <Button fx:id="refreshButton" onAction="#refresh" text="%refresh"
                         style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-padding: 8 14; -fx-cursor: hand;"/>
             </HBox>
             <VBox spacing="8.0" style="-fx-background-color: linear-gradient(to right, -music-hero-start, -music-hero-end); -fx-background-radius: 16;">

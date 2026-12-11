@@ -12,4 +12,10 @@ public interface JamendoDAO {
         if (tags.isEmpty()) return search(query);
         throw new IOException("Tag search is not supported by this Jamendo provider.");
     }
+
+    /** A page of new discovery candidates, optionally filtered by artist or tag. */
+    default List<JamendoTrack> discover(Long artistId, String tag, int offset, int limit, boolean recent)
+            throws IOException, InterruptedException {
+        throw new IOException("Discovery is not supported by this Jamendo provider.");
+    }
 }

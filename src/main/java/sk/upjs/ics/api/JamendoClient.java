@@ -44,7 +44,7 @@ public class JamendoClient implements JamendoDAO {
 
     @Override
     public List<JamendoTrack> search(String query, List<String> tags) throws IOException, InterruptedException {
-        String url = url(endpoint, 20) + "&audioformat=mp32";
+        String url = url(endpoint, 20) + "&audioformat=mp32&include=musicinfo&type=single+albumtrack";
         if (query != null && !query.isBlank()) {
             url += "&search=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
         }
@@ -54,6 +54,20 @@ public class JamendoClient implements JamendoDAO {
                     .map(tag -> URLEncoder.encode(tag, StandardCharsets.UTF_8)).toList());
         }
 
+        return tracks(request(url));
+    }
+
+    @Override
+    public List<JamendoTrack> discover(Long artistId, String tag, int offset, int limit, boolean recent)
+            throws IOException, InterruptedException {
+        if (offset < 0 || limit < 1 || limit > 200) throw new IllegalArgumentException("Invalid discovery page.");
+        String url = url(endpoint, limit) + "&audioformat=mp32&include=musicinfo&type=single+albumtrack&offset=" + offset;
+        if (artistId != null) url += "&artist_id=" + artistId;
+        if (tag != null && !tag.isBlank()) {
+            url += "&tags=" + URLEncoder.encode(tag, StandardCharsets.UTF_8) + "&boost=popularity_week";
+        } else {
+            url += "&order=" + (recent ? "releasedate_desc" : "popularity_week_desc");
+        }
         return tracks(request(url));
     }
 
@@ -75,7 +89,7 @@ public class JamendoClient implements JamendoDAO {
     }
 
     public List<JamendoTrack> albumTracks(long albumId) throws IOException, InterruptedException {
-        String url = url(endpoint, 200) + "&album_id=" + albumId + "&order=id&audioformat=mp32";
+        String url = url(endpoint, 200) + "&album_id=" + albumId + "&order=id&audioformat=mp32&include=musicinfo";
         List<JamendoTrack> album = new ArrayList<>();
         List<JamendoTrack> page;
         do {
@@ -109,6 +123,14 @@ public class JamendoClient implements JamendoDAO {
         return results;
     }
 
+    private List<String> tags(JsonNode values) {
+        List<String> tags = new ArrayList<>();
+        if (values.isArray()) for (JsonNode value : values) {
+            if (value.isTextual() && !value.asText().isBlank()) tags.add(value.asText());
+        }
+        return tags;
+    }
+
     private List<JamendoTrack> tracks(JsonNode results) throws IOException {
         List<JamendoTrack> tracks = new ArrayList<>();
         for (JsonNode node : results) {
@@ -120,13 +142,15 @@ public class JamendoClient implements JamendoDAO {
             } catch (NumberFormatException e) {
                 throw new IOException("Invalid Jamendo album ID", e);
             }
+            JsonNode musicTags = node.path("musicinfo").path("tags");
             tracks.add(new JamendoTrack(
                     node.path("id").asLong(), node.path("name").asText(),
                     node.path("duration").asInt(), node.path("artist_id").asLong(),
                     node.path("artist_name").asText(), albumId,
                     node.path("album_name").asText(), node.path("image").asText(),
                     node.path("album_image").asText(), node.path("audio").asText(),
-                    node.path("license_ccurl").asText(), node.path("shareurl").asText()));
+                    node.path("license_ccurl").asText(), node.path("shareurl").asText(),
+                    tags(musicTags.path("genres")), tags(musicTags.path("vartags"))));
         }
         return tracks;
     }
