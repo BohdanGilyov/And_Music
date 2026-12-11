@@ -38,10 +38,22 @@ public class JamendoClient implements JamendoDAO {
 
     @Override
     public List<JamendoTrack> search(String query) throws IOException, InterruptedException {
-        String encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8);
+        return search(query, List.of());
+    }
+
+    @Override
+    public List<JamendoTrack> search(String query, List<String> tags) throws IOException, InterruptedException {
         String url = endpoint.toString()
                 + "?client_id=" + URLEncoder.encode(clientId, StandardCharsets.UTF_8)
-                + "&format=json&limit=20&audioformat=mp32&search=" + encodedQuery;
+                + "&format=json&limit=20&audioformat=mp32";
+        if (query != null && !query.isBlank()) {
+            url += "&search=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
+        }
+        if (!tags.isEmpty()) {
+            // Jamendo uses + between tags for AND. Encode each tag separately.
+            url += "&tags=" + String.join("+", tags.stream()
+                    .map(tag -> URLEncoder.encode(tag, StandardCharsets.UTF_8)).toList());
+        }
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build();

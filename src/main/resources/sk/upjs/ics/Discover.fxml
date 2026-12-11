@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane minHeight="0.0" minWidth="0.0"
+            style="-fx-background-color: -music-background;"
+            xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="sk.upjs.ics.controller.DiscoverController">
+    <top>
+        <VBox spacing="12.0" style="-fx-background-color: -music-background;">
+            <padding><Insets top="28.0" right="38.0" bottom="12.0" left="38.0"/></padding>
+            <HBox alignment="CENTER_LEFT" spacing="16.0">
+                <Label text="%title" style="-fx-text-fill: -music-text; -fx-font-size: 26px; -fx-font-weight: bold;"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="refreshButton" onAction="#load" text="%refresh"
+                        style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-padding: 8 14; -fx-cursor: hand;"/>
+            </HBox>
+            <VBox spacing="8.0" style="-fx-background-color: linear-gradient(to right, -music-hero-start, -music-hero-end); -fx-background-radius: 16;">
+                <padding><Insets top="20.0" right="24.0" bottom="20.0" left="24.0"/></padding>
+                <Label text="%headline" wrapText="true" style="-fx-text-fill: -music-text; -fx-font-size: 20px; -fx-font-weight: bold;"/>
+                <Label text="%description" wrapText="true" style="-fx-text-fill: -music-secondary; -fx-font-size: 13px;"/>
+            </VBox>
+            <Label fx:id="statusLabel" text="%loading" wrapText="true"
+                   style="-fx-text-fill: -music-muted; -fx-font-size: 13px;"/>
+        </VBox>
+    </top>
+    <center>
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER"
+                    style="-fx-background: -music-background; -fx-background-color: -music-background;">
+            <content>
+                <VBox fx:id="tracksContainer" spacing="10.0" style="-fx-background-color: -music-background;">
+                    <padding><Insets top="6.0" right="38.0" bottom="32.0" left="38.0"/></padding>
+                </VBox>
+            </content>
+        </ScrollPane>
+    </center>
+</BorderPane>

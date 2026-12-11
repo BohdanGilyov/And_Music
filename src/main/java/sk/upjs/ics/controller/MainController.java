@@ -33,6 +33,7 @@ import sk.upjs.ics.ui.ThemeManager;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.ResourceBundle;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -40,6 +41,8 @@ public class MainController {
     private static final Logger LOG = Logger.getLogger(MainController.class.getName());
 
     @FXML private Button themeButton;
+    @FXML private Button homeButton;
+    @FXML private Button discoverButton;
     @FXML private ComboBox<String> languageBox;
     @FXML private Text greetingLabel;
     @FXML private Label roleLabel;
@@ -52,6 +55,7 @@ public class MainController {
 
     private User user;
     private SearchController searchController;
+    private DiscoverController discoverController;
     private PlaybackSession playback;
     private Timeline timer;
     private final Button playPause = new Button("Play");
@@ -234,7 +238,7 @@ public class MainController {
         if (watchedScene != null) watchedScene.windowProperty().removeListener(windowListener);
         if (watchedWindow != null) watchedWindow.removeEventHandler(WindowEvent.WINDOW_HIDDEN, hiddenHandler);
         if (timer != null) timer.stop();
-        if (searchController != null) searchController.dispose();
+        disposeCenterControllers();
         if (playback != null) playback.close();
     }
 
@@ -292,7 +296,6 @@ public class MainController {
 
     @FXML private void handleSearch() {
         String query = searchField.getText() == null ? "" : searchField.getText().trim();
-        if (query.isEmpty()) { showHomeContent(); return; }
         if (searchController != null) { searchController.search(query); return; }
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Search.fxml"));
@@ -301,18 +304,64 @@ public class MainController {
             SearchController controller = loader.getController();
             controller.setOnPlay(this::playTrack);
             controller.setUser(user);
+            disposeCenterControllers();
             searchController = controller;
             centerContent.getChildren().setAll(view);
+            updateNavigation(false, false);
             controller.search(query);
         } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.searchUnavailable"), e.getMessage()); }
     }
+
+    @FXML private void handleDiscover() {
+        if (disposed || discoverController != null) return;
+        ResourceBundle bundle = ResourceBundle.getBundle("sk.upjs.ics.discover", LanguageManager.getLocale());
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Discover.fxml"));
+            loader.setResources(bundle);
+            Parent view = loader.load();
+            DiscoverController controller = loader.getController();
+            controller.setUser(user);
+            controller.setOnPlay(this::playTrack);
+            disposeCenterControllers();
+            discoverController = controller;
+            searchField.clear();
+            centerContent.getChildren().setAll(view);
+            updateNavigation(false, true);
+            controller.load();
+        } catch (IOException | RuntimeException e) {
+            LOG.log(Level.WARNING, "Could not open Discover Daily", e);
+            showError(bundle.getString("title"), bundle.getString("error"));
+        }
+    }
+
     @FXML private void handleHome() { searchField.clear(); showHomeContent(); }
     private void showHomeContent() {
-        if (searchController == null) return;
-        searchController.dispose();
-        centerContent.getChildren().setAll(homeContent);
-        searchController = null;
+        disposeCenterControllers();
+        if (!centerContent.getChildren().contains(homeContent)) {
+            centerContent.getChildren().setAll(homeContent);
+        }
+        updateNavigation(true, false);
     }
+
+    private void disposeCenterControllers() {
+        if (searchController != null) searchController.dispose();
+        searchController = null;
+        if (discoverController != null) discoverController.dispose();
+        discoverController = null;
+    }
+
+    private void updateNavigation(boolean homeSelected, boolean discoverSelected) {
+        styleNavigationButton(homeButton, homeSelected);
+        styleNavigationButton(discoverButton, discoverSelected);
+    }
+
+    private void styleNavigationButton(Button button, boolean selected) {
+        button.setStyle("-fx-background-color: " + (selected ? "-music-accent-soft" : "transparent")
+                + "; -fx-background-radius: 8; -fx-text-fill: "
+                + (selected ? "-music-accent-text" : "-music-secondary")
+                + "; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;");
+    }
+
     private void showError(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         ThemeManager.apply(alert.getDialogPane());

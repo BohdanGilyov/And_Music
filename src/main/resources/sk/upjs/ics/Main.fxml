@@ -22,8 +22,8 @@
             </padding>
             <VBox spacing="12.0">
                 <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.menu" />
-                <Button onAction="#handleHome" style="-fx-background-color: -music-accent-soft; -fx-background-radius: 8; -fx-text-fill: -music-accent-text; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="%main.home" />
-                <Label style="-fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12;" text="%main.discover" />
+                <Button fx:id="homeButton" onAction="#handleHome" style="-fx-background-color: -music-accent-soft; -fx-background-radius: 8; -fx-text-fill: -music-accent-text; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="%main.home" />
+                <Button fx:id="discoverButton" onAction="#handleDiscover" style="-fx-background-color: transparent; -fx-background-radius: 8; -fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="%main.discover" />
                 <Button onAction="#handleOpenPlaylists" text="%main.library"
                         style="-fx-background-color: transparent; -fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" />
             </VBox>
