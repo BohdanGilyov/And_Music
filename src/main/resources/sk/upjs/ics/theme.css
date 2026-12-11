@@ -71,6 +71,45 @@
     -fx-background-radius: 0; -fx-pref-width: 42; -fx-pref-height: 28;
 }
 .window-bar .button:hover { -fx-background-color: -music-accent-soft; }
+/* High contrast sliders in both player themes. */
+.music-theme .player-seek .track, .music-theme .player-volume .track {
+    -fx-background-color: #67647c;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+    -fx-pref-height: 7;
+    -fx-padding: 3.5 0 3.5 0;
+}
+.music-theme.light-theme .player-seek .track,
+.music-theme.light-theme .player-volume .track {
+    -fx-background-color: #b6adc9;
+}
+.music-theme .player-seek .thumb, .music-theme .player-volume .thumb {
+    -fx-background-color: -music-accent-text;
+    -fx-background-insets: 0;
+    -fx-background-radius: 10;
+    -fx-border-color: -music-surface;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 10;
+    -fx-padding: 8;
+    -fx-cursor: hand;
+}
+.music-theme .player-seek:hover .thumb, .music-theme .player-seek:focused .thumb,
+.music-theme .player-volume:hover .thumb, .music-theme .player-volume:focused .thumb {
+    -fx-background-color: -music-brand;
+    -fx-border-color: -music-text;
+}
+.music-theme .player-add-playlist {
+    -fx-background-color: transparent;
+    -fx-text-fill: -music-accent-text;
+    -fx-font-size: 28px;
+    -fx-padding: 3 12;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+.music-theme .player-add-playlist:hover {
+    -fx-background-color: -music-accent-soft;
+}
+
 .home-entry {
     -fx-background-color: -music-input; -fx-text-fill: -music-text;
     -fx-alignment: center-left; -fx-cursor: hand; -fx-padding: 7 10;

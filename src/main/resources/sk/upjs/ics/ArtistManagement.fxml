@@ -14,105 +14,109 @@
     <!-- LEFT: Artist management -->
     <left>
         <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="276">
-        <VBox spacing="14.0"
-              prefWidth="260.0"
-              minWidth="260.0"
-              style="-fx-background-color: -music-surface;">
+            <VBox spacing="14.0"
+                  prefWidth="260.0"
+                  minWidth="260.0"
+                  style="-fx-background-color: -music-surface;">
 
-            <padding>
-                <Insets top="25.0"
-                        right="18.0"
-                        bottom="25.0"
-                        left="18.0"/>
-            </padding>
+                <padding>
+                    <Insets top="25.0"
+                            right="18.0"
+                            bottom="25.0"
+                            left="18.0"/>
+                </padding>
 
-            <Label text="%artist.management.title"
-                   style="-fx-font-size: 20px;
-                          -fx-font-weight: bold;
-                          -fx-text-fill: -music-brand;"/>
+                <Label text="%artist.management.title"
+                       style="-fx-font-size: 20px;
+                              -fx-font-weight: bold;
+                              -fx-text-fill: -music-brand;"/>
 
-            <Label text="%artist.myProfiles"
-                   style="-fx-font-size: 13px;
-                          -fx-text-fill: -music-muted;"/>
+                <Label text="%artist.myProfiles"
+                       style="-fx-font-size: 13px;
+                              -fx-text-fill: -music-muted;"/>
 
-            <ListView fx:id="artistListView"
-                      prefHeight="200.0"
-                      minHeight="120.0"
-                      maxHeight="200.0"/>
+                <ListView fx:id="artistListView"
+                          prefHeight="200.0"
+                          minHeight="120.0"
+                          maxHeight="200.0"/>
 
-            <Separator/>
+                <Separator/>
 
-            <!-- Create / edit artist -->
-            <Label fx:id="artistFormTitle"
-                   text="%artist.create"
-                   style="-fx-font-size: 16px;
-                          -fx-font-weight: bold;
-                          -fx-text-fill: -music-text;"/>
+                <!-- Create / edit artist -->
+                <Label fx:id="artistFormTitle"
+                       text="%artist.create"
+                       style="-fx-font-size: 16px;
+                              -fx-font-weight: bold;
+                              -fx-text-fill: -music-text;"/>
 
-            <TextField fx:id="newArtistNameField"
-                       promptText="%artist.name"
-                       prefHeight="42.0"
-                       style="-fx-background-color: -music-input;
-                              -fx-text-fill: -music-text;
-                              -fx-prompt-text-fill: -music-muted;
-                              -fx-background-radius: 8px;"/>
+                <TextField fx:id="newArtistNameField"
+                           promptText="%artist.name"
+                           prefHeight="42.0"
+                           style="-fx-background-color: -music-input;
+                                  -fx-text-fill: -music-text;
+                                  -fx-prompt-text-fill: -music-muted;
+                                  -fx-background-radius: 8px;"/>
 
-            <TextArea fx:id="newArtistDescriptionArea"
-                      promptText="%artist.description"
-                      prefRowCount="3"
-                      prefHeight="85.0"
-                      minHeight="85.0"
-                      maxHeight="85.0"
-                      wrapText="true"
-                      style="-fx-background-color: -music-input;
-                             -fx-text-fill: -music-text;
-                             -fx-prompt-text-fill: -music-muted;
-                             -fx-background-radius: 8px;"/>
+                <TextArea fx:id="newArtistDescriptionArea"
+                          promptText="%artist.description"
+                          prefRowCount="3"
+                          prefHeight="85.0"
+                          minHeight="85.0"
+                          maxHeight="85.0"
+                          wrapText="true"
+                          style="-fx-background-color: -music-input;
+                                 -fx-text-fill: -music-text;
+                                 -fx-prompt-text-fill: -music-muted;
+                                 -fx-background-radius: 8px;"/>
 
-            <Button fx:id="createArtistButton"
-                    onAction="#handleCreateArtist"
-                    text="%artist.create"
-                    maxWidth="Infinity"
-                    prefHeight="42.0"
-                    style="-fx-background-color: -music-accent;
-                           -fx-text-fill: -music-on-accent;
-                           -fx-font-weight: bold;
-                           -fx-background-radius: 8px;
-                           -fx-cursor: hand;"/>
+                <Button fx:id="createArtistButton"
+                        onAction="#handleCreateArtist"
+                        text="%artist.create"
+                        maxWidth="Infinity"
+                        prefHeight="42.0"
+                        style="-fx-background-color: -music-accent;
+                               -fx-text-fill: -music-on-accent;
+                               -fx-font-weight: bold;
+                               -fx-background-radius: 8px;
+                               -fx-cursor: hand;"/>
 
-            <Button fx:id="saveArtistButton"
-                    onAction="#handleSaveArtist"
-                    text="%artist.save"
-                    maxWidth="Infinity"
-                    prefHeight="42.0"
-                    visible="false"
-                    managed="false"
-                    style="-fx-background-color: -music-accent;
-                           -fx-text-fill: -music-on-accent;
-                           -fx-font-weight: bold;
-                           -fx-background-radius: 8px;
-                           -fx-cursor: hand;"/>
+                <Button fx:id="saveArtistButton"
+                        onAction="#handleSaveArtist"
+                        text="%artist.save"
+                        maxWidth="Infinity"
+                        prefHeight="42.0"
+                        visible="false"
+                        managed="false"
+                        style="-fx-background-color: -music-accent;
+                               -fx-text-fill: -music-on-accent;
+                               -fx-font-weight: bold;
+                               -fx-background-radius: 8px;
+                               -fx-cursor: hand;"/>
 
-            <Button fx:id="deleteArtistButton" text="%artist.delete" onAction="#handleDeleteArtist"
-                    maxWidth="Infinity" style="-fx-background-color: -music-danger-bg; -fx-text-fill: -music-danger;"/>
+                <Button fx:id="deleteArtistButton"
+                        text="%artist.delete"
+                        onAction="#handleDeleteArtist"
+                        maxWidth="Infinity"
+                        style="-fx-background-color: -music-danger-bg;
+                               -fx-text-fill: -music-danger;"/>
 
-            <Button fx:id="cancelEditArtistButton"
-                    onAction="#handleCancelEditArtist"
-                    text="%common.cancel"
-                    maxWidth="Infinity"
-                    prefHeight="42.0"
-                    visible="false"
-                    managed="false"
-                    style="-fx-background-color: -music-accent-soft;
-                           -fx-text-fill: -music-accent-text;
-                           -fx-background-radius: 8px;
-                           -fx-cursor: hand;"/>
+                <Button fx:id="cancelEditArtistButton"
+                        onAction="#handleCancelEditArtist"
+                        text="%common.cancel"
+                        maxWidth="Infinity"
+                        prefHeight="42.0"
+                        visible="false"
+                        managed="false"
+                        style="-fx-background-color: -music-accent-soft;
+                               -fx-text-fill: -music-accent-text;
+                               -fx-background-radius: 8px;
+                               -fx-cursor: hand;"/>
 
-        </VBox>
+            </VBox>
         </ScrollPane>
     </left>
 
-    <!-- RIGHT: Albums and managers -->
+    <!-- RIGHT: Songs, albums and managers -->
     <center>
         <ScrollPane fitToWidth="true"
                     hbarPolicy="NEVER"
@@ -129,6 +133,18 @@
                                 bottom="25.0"
                                 left="25.0"/>
                     </padding>
+
+                    <!-- Song management -->
+                    <Button text="%playlist.songs"
+                            onAction="#handleOpenSongManagement"
+                            maxWidth="Infinity"
+                            prefHeight="46.0"
+                            style="-fx-background-color: -music-accent;
+                                   -fx-text-fill: -music-on-accent;
+                                   -fx-font-size: 15px;
+                                   -fx-font-weight: bold;
+                                   -fx-background-radius: 8px;
+                                   -fx-cursor: hand;"/>
 
                     <!-- Albums -->
                     <VBox spacing="12.0"

@@ -89,8 +89,7 @@
                             <Insets bottom="26.0" left="26.0" right="26.0" top="26.0" />
                         </padding>
                         <Label style="-fx-text-fill: -music-accent-text; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.hero.title" />
-                        <Label style="-fx-text-fill: -music-text; -fx-font-size: 23px; -fx-font-weight: bold;" text="%main.hero.headline" wrapText="true" />
-                        <Label style="-fx-text-fill: -music-secondary; -fx-font-size: 13px;" text="%main.hero.description" wrapText="true" />
+                        <VBox fx:id="recommendationItems" spacing="6" />
                     </VBox>
 
                     <HBox spacing="16.0">
@@ -132,6 +131,8 @@
             <Region HBox.hgrow="ALWAYS" />
             <Button fx:id="favoriteButton" text="♡" disable="true" onAction="#toggleFavorite"
                     style="-fx-background-color: transparent; -fx-text-fill: -music-accent-text; -fx-font-size: 30px; -fx-cursor: hand;" />
+            <Button fx:id="addToPlaylistButton" text="+" disable="true" onAction="#handleAddToPlaylist"
+                    styleClass="player-add-playlist" />
         </HBox>
     </bottom>
 </BorderPane>
