@@ -28,13 +28,13 @@
                 <Button onAction="#handleOpenPlaylists" text="%main.library"
                         style="-fx-background-color: transparent; -fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" />
             </VBox>
-            <VBox spacing="12.0">
+            <VBox spacing="12.0" minHeight="0" maxHeight="Infinity" VBox.vgrow="ALWAYS">
                 <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.collection" />
-                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" maxHeight="240">
-                    <content><VBox fx:id="collectionItems" spacing="5"/></content>
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                            minHeight="0" maxHeight="Infinity" VBox.vgrow="ALWAYS">
+                    <content><VBox fx:id="collectionItems" spacing="5" maxWidth="Infinity"/></content>
                 </ScrollPane>
             </VBox>
-            <Region VBox.vgrow="ALWAYS" />
             <ComboBox fx:id="languageBox" onAction="#handleLanguageChanged" maxWidth="Infinity" />
             <Button fx:id="themeButton" onAction="#handleToggleTheme" text="%theme.toggle" maxWidth="Infinity"
                     style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-padding: 10 12; -fx-cursor: hand;" />
