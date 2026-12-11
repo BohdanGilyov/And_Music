@@ -18,8 +18,11 @@ import sk.upjs.ics.model.User;
 import sk.upjs.ics.ui.LanguageManager;
 
 import java.io.IOException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class LoginController {
+    private static final Logger LOG = Logger.getLogger(LoginController.class.getName());
 
     @FXML
     private Button themeButton;
@@ -90,7 +93,6 @@ public class LoginController {
         ThemeManager.toggle();
     }
 
-
     @FXML
     private TextField usernameField;
 
@@ -128,8 +130,10 @@ public class LoginController {
             stage.setScene(ThemeManager.createScene(mainView));
             stage.setTitle("&Music");
         } catch (UnsupportedOperationException e) {
+            LOG.log(Level.WARNING, "Login is unavailable", e);
             errorLabel.setText(LanguageManager.text("login.error.unavailable"));
         } catch (IOException e) {
+            LOG.log(Level.SEVERE, "Could not open Main.fxml", e);
             errorLabel.setText(LanguageManager.text("login.error.openMain"));
         }
     }
@@ -150,6 +154,7 @@ public class LoginController {
             registrationStage.setResizable(false);
             registrationStage.show();
         } catch (IOException e) {
+            LOG.log(Level.SEVERE, "Could not open Register.fxml", e);
             errorLabel.setText(LanguageManager.text("login.error.openRegister"));
         }
     }
