@@ -25,6 +25,7 @@ public final class PlaybackSession implements AutoCloseable {
     });
     private final Consumer<String> status;
     private final Runnable historyChanged;
+    private Runnable onFinished = () -> {};
     private Session current;
     private long request;
     private boolean loading;
@@ -52,7 +53,8 @@ public final class PlaybackSession implements AutoCloseable {
         this.status = status;
         player.setErrorHandler(error -> {
             finish(false);
-            status.accept("Playback failed: " + (error == null ? "Unknown media error" : error.getMessage()));
+            LOG.log(Level.WARNING, "Playback failed", error);
+            status.accept(sk.upjs.ics.ui.UiText.text("player.failed"));
         });
     }
 
@@ -62,7 +64,7 @@ public final class PlaybackSession implements AutoCloseable {
         stop();
         long ticket = request;
         loading = true;
-        status.accept("Loading...");
+        status.accept(sk.upjs.ics.ui.UiText.text("player.loading"));
         worker.execute(() -> {
             try {
                 PreparedTrack track = service.prepare(userId, result);
@@ -75,20 +77,26 @@ public final class PlaybackSession implements AutoCloseable {
                         player.play(track.audioSource(), () -> started(session), () -> {
                             if (current == session) {
                                 finish(!session.skippedForward);
-                                status.accept("Finished");
+                                status.accept(sk.upjs.ics.ui.UiText.text("player.finished"));
+                                long endedRequest = request;
+                                Platform.runLater(() -> {
+                                    if (!closed && request == endedRequest) onFinished.run();
+                                });
                             }
                         });
                     } catch (RuntimeException error) {
                         finish(false);
                         player.stop();
-                        status.accept("Playback failed: " + error.getMessage());
+                        LOG.log(Level.WARNING, "Playback failed", error);
+                        status.accept(sk.upjs.ics.ui.UiText.text("player.failed"));
                     }
                 });
             } catch (Exception error) {
                 Platform.runLater(() -> {
                     if (!closed && ticket == request) {
                         loading = false;
-                        status.accept("Playback failed: " + error.getMessage());
+                        LOG.log(Level.WARNING, "Playback failed", error);
+                        status.accept(sk.upjs.ics.ui.UiText.text("player.failed"));
                     }
                 });
             }
@@ -97,7 +105,7 @@ public final class PlaybackSession implements AutoCloseable {
 
     private void started(Session session) {
         if (current != session) return;
-        status.accept("Playing");
+        status.accept(sk.upjs.ics.ui.UiText.text("player.playing"));
         if (session.started) return; // resume does not create another history row
         session.started = true;
         session.lastSavedAt = System.nanoTime();
@@ -136,7 +144,7 @@ public final class PlaybackSession implements AutoCloseable {
     private void reportHistoryError(Session session, RuntimeException error) {
         LOG.log(Level.WARNING, "Could not save listening history", error);
         Platform.runLater(() -> {
-            if (!closed && current == session) status.accept("History could not be saved.");
+            if (!closed && current == session) status.accept(sk.upjs.ics.ui.UiText.text("player.historyFailed"));
         });
     }
 
@@ -153,13 +161,13 @@ public final class PlaybackSession implements AutoCloseable {
         loading = false;
         finish(false);
         player.stop();
-        status.accept("Stopped");
+        status.accept(sk.upjs.ics.ui.UiText.text("player.stopped"));
     }
     public void togglePlayPause() {
         if (player.isPlaying()) {
             if (current != null) save(current, false, true);
             player.pause();
-            status.accept("Paused");
+            status.accept(sk.upjs.ics.ui.UiText.text("player.paused"));
         } else if (player.hasTrack()) player.resume();
     }
     public void seek(double seconds) {
@@ -168,6 +176,8 @@ public final class PlaybackSession implements AutoCloseable {
         if (seconds > player.getCurrentTimeSeconds() + 0.1) current.skippedForward = true;
         player.seek(seconds);
     }
+    public void setOnFinished(Runnable callback) { onFinished = java.util.Objects.requireNonNull(callback); }
+    public Long songId() { return current == null ? null : current.track.songId(); }
     public void setVolume(double volume) { player.setVolume(volume); }
     public double position() { return player.getCurrentTimeSeconds(); }
     public double duration() { return player.getDurationSeconds(); }

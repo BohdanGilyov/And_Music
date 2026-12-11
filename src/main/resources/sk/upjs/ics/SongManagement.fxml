@@ -14,12 +14,12 @@
                 <Insets top="15" right="15" bottom="10" left="15"/>
             </padding>
 
-            <Label text="Manage your songs"
+            <Label text="%song.manage"
                    style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
 
-            <Label text="Select artist:"/>
+            <Label text="%song.selectArtist"/>
             <ComboBox fx:id="artistComboBox"
-                      promptText="Choose artist"
+                      promptText="%song.selectArtist"
                       maxWidth="Infinity"/>
         </VBox>
     </top>
@@ -31,10 +31,10 @@
                     <Insets top="10" right="10" bottom="10" left="15"/>
                 </padding>
 
-                <Label text="Your songs"/>
+                <Label text="%song.list"/>
                 <ListView fx:id="songListView"
                           VBox.vgrow="ALWAYS"/>
-                <Button text="New song"
+                <Button text="%song.new"
                         onAction="#handleCancelEdit"
                         maxWidth="Infinity"/>
             </VBox>
@@ -45,61 +45,61 @@
                         <Insets top="10" right="15" bottom="10" left="10"/>
                     </padding>
 
-                    <Label text="Song details"
+                    <Label text="%song.details"
                            style="-fx-font-size: 16px; -fx-font-weight: bold;"/>
 
-                    <Label text="Title"/>
+                    <Label text="%song.title"/>
                     <TextField fx:id="titleField"
-                               promptText="Song title"/>
+                               promptText="%song.title"/>
 
-                    <Label text="MP3 file"/>
+                    <Label text="%song.file"/>
                     <HBox spacing="8">
-                        <Button text="Choose MP3"
+                        <Button text="%song.choose"
                                 onAction="#handleChooseMp3"/>
                         <Label fx:id="selectedFileLabel"
-                               text="No file selected."
+                               text="%song.noFile"
                                wrapText="true"/>
                     </HBox>
 
-                    <Label text="Artist's album"/>
+                    <Label text="%song.album"/>
                     <ComboBox fx:id="albumComboBox"
-                              promptText="No album"
+                              promptText="%song.noAlbum"
                               maxWidth="Infinity"/>
 
-                    <Label text="Genre"/>
+                    <Label text="%song.genre"/>
                     <ComboBox fx:id="genreComboBox"
-                              promptText="No genre"
+                              promptText="%song.noGenre"
                               maxWidth="Infinity"/>
 
-                    <Label text="Mood"/>
+                    <Label text="%song.mood"/>
                     <ComboBox fx:id="moodComboBox"
-                              promptText="No mood"
+                              promptText="%song.noMood"
                               maxWidth="Infinity"/>
 
-                    <Label text="Cover URL"/>
+                    <Label text="%song.cover"/>
                     <TextField fx:id="coverUrlField"
                                promptText="https://..."/>
 
-                    <Label text="Duration (seconds, optional)"/>
+                    <Label text="%song.duration"/>
                     <TextField fx:id="durationField"
-                               promptText="Example: 185"/>
+                               promptText="185"/>
 
                     <CheckBox fx:id="publicCheckBox"
-                              text="Public song"
+                              text="%song.public"
                               selected="true"/>
 
                     <Button fx:id="saveButton"
-                            text="Upload song"
+                            text="%song.upload"
                             onAction="#handleSave"
                             maxWidth="Infinity"/>
 
                     <Button fx:id="cancelEditButton"
-                            text="Cancel editing"
+                            text="%song.cancelEdit"
                             onAction="#handleCancelEdit"
                             maxWidth="Infinity"/>
 
                     <Button fx:id="deleteButton"
-                            text="Delete song"
+                            text="%song.delete"
                             onAction="#handleDelete"
                             maxWidth="Infinity"/>
 

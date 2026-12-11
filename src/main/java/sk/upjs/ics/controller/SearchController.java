@@ -45,8 +45,7 @@ public class SearchController {
     @FXML private Label filterStatusLabel;
     @FXML private Button resetFiltersButton;
 
-    private final ResourceBundle filterTexts = ResourceBundle.getBundle(
-            "sk.upjs.ics.search_filters", LanguageManager.getLocale());
+    private final ResourceBundle filterTexts = LanguageManager.bundle("sk.upjs.ics.search_filters");
     private record FilterOptions(List<Genre> genres, List<Mood> moods) {}
     private Task<FilterOptions> filterLoad;
     private boolean updatingFilters;
@@ -54,11 +53,15 @@ public class SearchController {
     private Task<?> activeSearch;
     private final List<Task<?>> playlistTasks = new ArrayList<>();
     private Consumer<SearchResult> onPlay = track -> {};
+    private java.util.function.BiConsumer<SearchResult, List<SearchResult>> onPlaylistPlay = (track, tracks) -> onPlay.accept(track);
     private User user;
     private boolean disposed;
 
     public void setUser(User user) { this.user = user; }
     public void setOnPlay(Consumer<SearchResult> onPlay) { this.onPlay = onPlay; }
+    public void setOnPlaylistPlay(java.util.function.BiConsumer<SearchResult, List<SearchResult>> callback) {
+        this.onPlaylistPlay = callback;
+    }
     @FXML private void initialize() {
         updatingFilters = true;
         categoryBox.getItems().setAll(LanguageManager.text("playlist.songs"), LanguageManager.text("album.title"),
@@ -189,7 +192,7 @@ public class SearchController {
                     openDetail(playlist.getName());
                     loadResults(() -> service.getPlaylistSongs(userId, playlist.getId()).stream()
                             .map(Factory.INSTANCE.getSearchService()::describe).toList(),
-                            tracks -> showTracks(new SearchService.Results(tracks, false)));
+                            tracks -> showTracks(new SearchService.Results(tracks, false), true));
                 });
             }
         });
@@ -217,11 +220,15 @@ public class SearchController {
                 + (offline ? " " + filterText("localOnly") : ""));
     }
 
-    private void showTracks(SearchService.Results results) {
+    private void showTracks(SearchService.Results results) { showTracks(results, false); }
+
+    private void showTracks(SearchService.Results results, boolean playlist) {
         searchStatusLabel.setText((results.tracks().isEmpty() ? filterText("empty") :
                 filterText("found", results.tracks().size()))
                 + (results.jamendoUnavailable() ? " " + filterText("localOnly") : ""));
-        results.tracks().forEach(track -> searchResultsContainer.getChildren().add(createTrackRow(track)));
+        List<SearchResult> tracks = List.copyOf(results.tracks());
+        tracks.forEach(track -> searchResultsContainer.getChildren().add(createTrackRow(track,
+                playlist ? () -> onPlaylistPlay.accept(track, tracks) : () -> onPlay.accept(track))));
     }
 
     private <T> void loadResults(Callable<T> query, Consumer<T> render) {
@@ -244,13 +251,13 @@ public class SearchController {
         start(task, "music-search");
     }
 
-    private HBox createTrackRow(SearchResult track) {
-        Label title = new Label(display(track.title(), "Untitled track"));
+    private HBox createTrackRow(SearchResult track, Runnable playAction) {
+        Label title = new Label(display(track.title(), sk.upjs.ics.ui.MusicUpdateText.text("search.untitled")));
         title.setStyle("-fx-text-fill: -music-text; -fx-font-size: 14px; -fx-font-weight: bold;");
         title.setWrapText(true);
-        String detail = display(track.artist(), "Unknown artist");
+        String detail = display(track.artist(), sk.upjs.ics.ui.MusicUpdateText.text("search.unknownArtist"));
         if (track.album() != null && !track.album().isBlank()) detail += " | " + track.album();
-        detail += track.songId() == null ? " | Jamendo" : " | Saved in database";
+        detail += track.songId() == null ? " | Jamendo" : " | " + sk.upjs.ics.ui.UiText.text("search.saved");
         Label metadata = new Label(detail);
         metadata.setStyle("-fx-text-fill: -music-muted; -fx-font-size: 12px;");
         metadata.setWrapText(true);
@@ -263,7 +270,7 @@ public class SearchController {
         Button play = new Button(LanguageManager.text("search.play"));
         play.setDisable(!track.playable());
         play.setStyle("-fx-background-color: -music-accent; -fx-text-fill: -music-on-accent; -fx-background-radius: 16;");
-        play.setOnAction(event -> onPlay.accept(track));
+        play.setOnAction(event -> playAction.run());
         Button add = new Button(LanguageManager.text("search.add"));
         add.setStyle("-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 16;");
         add.setOnAction(event -> choosePlaylist(track, add));
@@ -275,10 +282,10 @@ public class SearchController {
     }
 
     private void choosePlaylist(SearchResult track, Button button) {
-        if (user == null || user.getId() == null) { searchStatusLabel.setText("Sign in first."); return; }
+        if (user == null || user.getId() == null) { searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("error.signIn")); return; }
         long userId = user.getId();
         button.setDisable(true);
-        searchStatusLabel.setText("Loading playlists...");
+        searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("state.loading"));
         Task<List<Playlist>> task = new Task<>() {
             @Override protected List<Playlist> call() {
                 return Factory.INSTANCE.getPlaylistService().getUserPlaylists(userId);
@@ -290,20 +297,21 @@ public class SearchController {
             if (disposed) return;
             button.setDisable(false);
             List<Playlist> playlists = task.getValue();
-            if (playlists.isEmpty()) { searchStatusLabel.setText("Create a playlist first."); return; }
+            if (playlists.isEmpty()) { searchStatusLabel.setText(sk.upjs.ics.ui.MusicUpdateText.text("playlist.createFirst")); return; }
             Dialog<Playlist> dialog = new Dialog<>();
             WindowFrame.style(dialog);
             dialog.initOwner(searchResultsContainer.getScene().getWindow());
-            dialog.setTitle("Add to playlist");
-            dialog.setHeaderText("Choose a playlist for \"" + track.title() + "\".");
-            ButtonType addType = new ButtonType("Add", ButtonBar.ButtonData.OK_DONE);
-            dialog.getDialogPane().getButtonTypes().addAll(addType, ButtonType.CANCEL);
+            dialog.setTitle(LanguageManager.text("search.add"));
+            dialog.setHeaderText(sk.upjs.ics.ui.MusicUpdateText.text("playlist.choose") + ": " + track.title());
+            ButtonType addType = new ButtonType(LanguageManager.text("search.add"), ButtonBar.ButtonData.OK_DONE);
+            ButtonType cancel = new ButtonType(LanguageManager.text("common.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+            dialog.getDialogPane().getButtonTypes().addAll(addType, cancel);
             ListView<Playlist> list = new ListView<>(FXCollections.observableArrayList(playlists));
             list.setPrefHeight(Math.min(320, playlists.size() * 42.0));
             list.setCellFactory(view -> new ListCell<>() {
                 @Override protected void updateItem(Playlist item, boolean empty) {
                     super.updateItem(item, empty);
-                    setText(empty || item == null ? null : item.getName() + (item.isPublic() ? " | Public" : ""));
+                    setText(empty || item == null ? null : item.getName() + (item.isPublic() ? " | " + LanguageManager.text("search.public") : ""));
                 }
             });
             list.getSelectionModel().selectFirst();
@@ -317,7 +325,7 @@ public class SearchController {
 
     private void saveTrack(SearchResult track, Playlist playlist, long userId, Button button) {
         button.setDisable(true);
-        searchStatusLabel.setText("Adding track...");
+        searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("search.adding"));
         Task<Void> task = new Task<>() {
             @Override protected Void call() throws Exception {
                 long songId = Factory.INSTANCE.getPlaybackService().resolveSong(userId, track).getId();
@@ -330,8 +338,8 @@ public class SearchController {
             playlistTasks.remove(task);
             if (disposed) return;
             button.setDisable(false);
-            button.setText("Added");
-            searchStatusLabel.setText("Added to \"" + playlist.getName() + "\".");
+            button.setText(sk.upjs.ics.ui.MusicUpdateText.text("search.added"));
+            searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("search.addedTo", playlist.getName()));
         });
         task.setOnFailed(event -> failed(task, button));
         start(task, "add-to-playlist");
@@ -341,7 +349,7 @@ public class SearchController {
         playlistTasks.remove(task);
         if (disposed) return;
         button.setDisable(false);
-        searchStatusLabel.setText("Playlist operation failed: " + message(task.getException()));
+        searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("search.playlistFailed"));
     }
     private void cancelSearch() {
         if (activeSearch != null) activeSearch.cancel();
@@ -360,6 +368,6 @@ public class SearchController {
         thread.setDaemon(true);
         thread.start();
     }
-    private String message(Throwable error) { return error == null || error.getMessage() == null ? "Unknown error" : error.getMessage(); }
+    private String message(Throwable error) { return sk.upjs.ics.ui.UiText.error(error); }
     private String display(String value, String fallback) { return value == null || value.isBlank() ? fallback : value; }
 }

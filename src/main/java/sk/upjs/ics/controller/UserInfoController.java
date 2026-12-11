@@ -97,7 +97,7 @@ public class UserInfoController {
             setUser(user);
             if (onUserChanged != null) onUserChanged.accept(user);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            showError(LanguageManager.text("account.operationFailed"), e.getMessage());
+            showError(LanguageManager.text("account.operationFailed"), sk.upjs.ics.ui.UiText.error(e));
         }
     }
 
@@ -117,7 +117,7 @@ public class UserInfoController {
             stage.initModality(Modality.WINDOW_MODAL);
             stage.show();
         } catch (IOException | RuntimeException e) {
-            showError(LanguageManager.text("artist.management.failed"), e.getMessage());
+            showError(LanguageManager.text("artist.management.failed"), sk.upjs.ics.ui.UiText.error(e));
         }
     }
 
@@ -151,7 +151,7 @@ public class UserInfoController {
             alert.initOwner(usernameLabel.getScene().getWindow());
             alert.setTitle(LanguageManager.text("account.logoutFailed"));
             alert.setHeaderText(LanguageManager.text("account.openLoginFailed"));
-            alert.setContentText(e.getMessage());
+            alert.setContentText(sk.upjs.ics.ui.UiText.error(e));
             alert.showAndWait();
         }
     }

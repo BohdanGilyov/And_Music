@@ -7,7 +7,7 @@ import java.util.ResourceBundle;
 public final class UiText {
     private UiText() { }
     public static ResourceBundle bundle() {
-        return ResourceBundle.getBundle("sk.upjs.ics.ui_polish", LanguageManager.getLocale());
+        return LanguageManager.bundle("sk.upjs.ics.ui_polish");
     }
     public static String text(String key, Object... args) {
         ResourceBundle bundle = bundle();

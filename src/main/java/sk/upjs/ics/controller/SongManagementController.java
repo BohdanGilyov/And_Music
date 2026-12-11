@@ -9,6 +9,8 @@ import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.*;
 import sk.upjs.ics.service.*;
 import sk.upjs.ics.ui.WindowFrame;
+import sk.upjs.ics.ui.UiText;
+import sk.upjs.ics.ui.LanguageManager;
 
 import java.io.File;
 import java.io.IOException;
@@ -123,8 +125,8 @@ public class SongManagementController {
                     setText(null);
                 } else {
                     String visibility = song.isPublic()
-                            ? "Public"
-                            : "Private";
+                            ? UiText.text("visibility.public")
+                            : UiText.text("visibility.private");
                     setText(song.getTitle() + "  [" + visibility + "]");
                 }
             }
@@ -147,7 +149,7 @@ public class SongManagementController {
                     }
                 });
 
-        saveButton.setText("Upload song");
+        saveButton.setText(UiText.text("song.upload"));
         cancelEditButton.setDisable(true);
         deleteButton.setDisable(true);
 
@@ -169,7 +171,7 @@ public class SongManagementController {
                     FXCollections.observableArrayList(
                             songService.getMoods()));
         } catch (RuntimeException e) {
-            showError("Could not load genres and moods", e);
+            showError(UiText.text("error.operation"), e);
         }
     }
 
@@ -191,10 +193,10 @@ public class SongManagementController {
                 songListView.getItems().clear();
                 albumComboBox.getItems().clear();
                 statusLabel.setText(
-                        "You do not manage any artists yet.");
+                        UiText.text("artist.empty"));
             }
         } catch (RuntimeException e) {
-            showError("Could not load artists", e);
+            showError(UiText.text("error.operation"), e);
         }
     }
 
@@ -219,20 +221,20 @@ public class SongManagementController {
                                     user.getId(), artist.getId())));
 
             statusLabel.setText(
-                    "Songs loaded: " + songListView.getItems().size());
+                    UiText.text("song.count", songListView.getItems().size()));
         } catch (RuntimeException e) {
-            showError("Could not load songs", e);
+            showError(UiText.text("error.operation"), e);
         }
     }
 
     @FXML
     private void handleChooseMp3() {
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Choose an MP3 file");
+        chooser.setTitle(UiText.text("song.chooseTitle"));
 
         chooser.getExtensionFilters().add(
                 new FileChooser.ExtensionFilter(
-                        "MP3 audio files", "*.mp3"));
+                        UiText.text("song.mp3Files"), "*.mp3"));
 
         Window window = titleField.getScene() == null
                 ? null
@@ -259,21 +261,21 @@ public class SongManagementController {
     @FXML
     private void handleSave() {
         if (user == null || user.getId() == null) {
-            showMessage("Error", "User is not available.");
+            showMessage(UiText.text("error.operation"), UiText.text("error.signIn"));
             return;
         }
 
         Artist artist = artistComboBox.getValue();
 
         if (artist == null) {
-            showMessage("Validation", "Select an artist first.");
+            showMessage(UiText.text("error.validation"), UiText.text("song.selectArtist"));
             return;
         }
 
         String title = titleField.getText();
 
         if (title == null || title.isBlank()) {
-            showMessage("Validation", "Enter the song title.");
+            showMessage(UiText.text("error.validation"), UiText.text("error.songTitle"));
             return;
         }
 
@@ -281,7 +283,7 @@ public class SongManagementController {
         try {
             duration = parseDuration(durationField.getText());
         } catch (IllegalArgumentException e) {
-            showMessage("Validation", e.getMessage());
+            showMessage(UiText.text("error.validation"), UiText.text("song.durationInvalid"));
             return;
         }
 
@@ -306,13 +308,13 @@ public class SongManagementController {
                         coverUrlField.getText(),
                         publicCheckBox.isSelected());
 
-                statusLabel.setText("Song updated.");
+                statusLabel.setText(UiText.text("song.updated"));
             } else {
                 // A new song requires an MP3 file.
                 if (selectedMp3 == null) {
                     showMessage(
-                            "Validation",
-                            "Choose an MP3 file before uploading.");
+                            UiText.text("error.validation"),
+                            UiText.text("song.fileRequired"));
                     return;
                 }
 
@@ -328,14 +330,14 @@ public class SongManagementController {
                         coverUrlField.getText(),
                         publicCheckBox.isSelected());
 
-                statusLabel.setText("Song uploaded successfully.");
+                statusLabel.setText(UiText.text("song.uploaded"));
             }
 
             loadAlbumsAndSongs(artist);
             clearForm();
 
         } catch (IOException | RuntimeException e) {
-            showError("Could not save song", e);
+            showError(UiText.text("error.operation"), e);
         }
     }
 
@@ -395,9 +397,9 @@ public class SongManagementController {
 
             selectedMp3 = null;
             selectedFileLabel.setText(
-                    "Existing audio file will be kept.");
+                    UiText.text("song.keepFile"));
 
-            saveButton.setText("Save changes");
+            saveButton.setText(UiText.text("song.save"));
             cancelEditButton.setDisable(false);
             deleteButton.setDisable(false);
 
@@ -457,16 +459,17 @@ public class SongManagementController {
                 Alert.AlertType.CONFIRMATION);
 
         WindowFrame.style(confirmation);
-        confirmation.setTitle("Delete song");
+        LanguageManager.localizeAlertButtons(confirmation);
+        confirmation.setTitle(UiText.text("song.delete"));
         confirmation.setHeaderText(
-                "Delete \"" + editingSong.getTitle() + "\"?");
+                UiText.text("song.deleteConfirm", editingSong.getTitle()));
         confirmation.setContentText(
-                "This action cannot be undone.");
+                UiText.text("state.irreversible"));
 
         ButtonType result = confirmation.showAndWait()
                 .orElse(ButtonType.CANCEL);
 
-        if (result != ButtonType.OK) {
+        if (result.getButtonData() != ButtonBar.ButtonData.OK_DONE) {
             return;
         }
 
@@ -476,14 +479,14 @@ public class SongManagementController {
             songService.deleteSong(
                     user.getId(), editingSong.getId());
 
-            statusLabel.setText("Song deleted.");
+            statusLabel.setText(UiText.text("song.deleted"));
 
             editingSong = null;
             loadAlbumsAndSongs(artist);
             clearForm();
 
         } catch (RuntimeException e) {
-            showError("Could not delete song", e);
+            showError(UiText.text("error.operation"), e);
         }
     }
 
@@ -500,9 +503,9 @@ public class SongManagementController {
         moodComboBox.getSelectionModel().clearSelection();
 
         publicCheckBox.setSelected(true);
-        selectedFileLabel.setText("No file selected.");
+        selectedFileLabel.setText(UiText.text("song.noFile"));
 
-        saveButton.setText("Upload song");
+        saveButton.setText(UiText.text("song.upload"));
         cancelEditButton.setDisable(true);
         deleteButton.setDisable(true);
     }
@@ -510,6 +513,7 @@ public class SongManagementController {
     private void showMessage(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.WARNING);
         WindowFrame.style(alert);
+        LanguageManager.localizeAlertButtons(alert);
         alert.setTitle(title);
         alert.setHeaderText(title);
         alert.setContentText(message);
@@ -519,12 +523,12 @@ public class SongManagementController {
     private void showError(String title, Exception exception) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         WindowFrame.style(alert);
+        LanguageManager.localizeAlertButtons(alert);
         alert.setTitle(title);
         alert.setHeaderText(title);
-        alert.setContentText(
-                exception.getMessage() == null
-                        ? "An unexpected error occurred."
-                        : exception.getMessage());
+        alert.setContentText(UiText.error(exception));
+        java.util.logging.Logger.getLogger(SongManagementController.class.getName())
+                .log(java.util.logging.Level.WARNING, title, exception);
         alert.showAndWait();
     }
 }

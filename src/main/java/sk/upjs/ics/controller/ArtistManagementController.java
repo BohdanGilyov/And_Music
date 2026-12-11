@@ -80,7 +80,7 @@ public class ArtistManagementController {
             artistListView.setItems(FXCollections.observableArrayList(artists));
             if (!artists.isEmpty()) artistListView.getSelectionModel().selectFirst();
             else clearArtistAndAlbums();
-        } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     private void showArtist(Artist artist) {
@@ -133,7 +133,7 @@ public class ArtistManagementController {
             List<Album> albums = albumService.getArtistAlbums(artist.getId());
             albumListView.setItems(FXCollections.observableArrayList(albums));
             clearAlbumFields();
-        } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     private void selectArtistById(Long artistId) {
@@ -164,8 +164,8 @@ public class ArtistManagementController {
             newArtistNameField.clear(); newArtistDescriptionArea.clear();
             loadArtists();
             selectArtistById(created.getId());
-            statusLabel.setText("Artist created.");
-        } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+            statusLabel.setText(sk.upjs.ics.ui.UiText.text("artist.created"));
+        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     @FXML private void handleSaveArtist() {
@@ -175,8 +175,8 @@ public class ArtistManagementController {
             Artist updated = artistService.updateArtist(user.getId(), selected.getId(), newArtistNameField.getText(), newArtistDescriptionArea.getText());
             loadArtists();
             selectArtistById(updated.getId());
-            statusLabel.setText("Artist saved.");
-        } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+            statusLabel.setText(sk.upjs.ics.ui.UiText.text("artist.saved"));
+        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     @FXML private void handleDeleteArtist() {
@@ -194,7 +194,7 @@ public class ArtistManagementController {
             artistService.deleteArtist(user.getId(), artist.getId());
             loadArtists();
             statusLabel.setText(LanguageManager.text("artist.deleted"));
-        } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     @FXML private void handleAddManager() {
@@ -204,9 +204,9 @@ public class ArtistManagementController {
             long managerId = Long.parseLong(managerIdField.getText().trim());
             artistService.addManager(user.getId(), selected.getId(), managerId);
             managerIdField.clear();
-            statusLabel.setText("Manager added.");
-        } catch (NumberFormatException e) { statusLabel.setText("Enter a valid user ID."); }
-        catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+            statusLabel.setText(sk.upjs.ics.ui.UiText.text("artist.managerAdded"));
+        } catch (NumberFormatException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.text("artist.invalidManager")); }
+        catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     @FXML private void handleSaveAlbum() {
@@ -217,13 +217,13 @@ public class ArtistManagementController {
             Album selected = albumListView.getSelectionModel().getSelectedItem();
             if (selected == null) {
                 albumService.createAlbum(user.getId(), artist.getId(), albumTitleField.getText(), date, coverUrlField.getText());
-                statusLabel.setText("Album created.");
+                statusLabel.setText(sk.upjs.ics.ui.UiText.text("album.created"));
             } else {
                 albumService.updateAlbum(user.getId(), selected.getId(), albumTitleField.getText(), date, coverUrlField.getText());
-                statusLabel.setText("Album saved.");
+                statusLabel.setText(sk.upjs.ics.ui.UiText.text("album.saved"));
             }
             loadAlbums(artist);
-        } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     @FXML private void handleDeleteAlbum() {
@@ -233,8 +233,8 @@ public class ArtistManagementController {
         try {
             albumService.deleteAlbum(user.getId(), selected.getId());
             loadAlbums(artist);
-            statusLabel.setText("Album deleted.");
-        } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+            statusLabel.setText(sk.upjs.ics.ui.UiText.text("album.deleted"));
+        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     private LocalDate parseDate(String text) {
@@ -259,7 +259,7 @@ public class ArtistManagementController {
             FXMLLoader loader = new FXMLLoader(
                     getClass().getResource("/sk/upjs/ics/SongManagement.fxml"));
 
-            loader.setResources(LanguageManager.getBundle());
+            loader.setResources(sk.upjs.ics.ui.UiText.bundle());
 
             Parent view = loader.load();
 
@@ -267,7 +267,7 @@ public class ArtistManagementController {
             controller.setUser(user);
 
             Stage stage = new Stage(StageStyle.UNDECORATED);
-            stage.setTitle("Your songs - &Music");
+            stage.setTitle(sk.upjs.ics.ui.UiText.text("song.manage") + " - &Music");
             stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(artistListView.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
@@ -275,7 +275,7 @@ public class ArtistManagementController {
 
         } catch (IOException | RuntimeException e) {
             statusLabel.setText(
-                    "Could not open song management: " + e.getMessage());
+                    sk.upjs.ics.ui.UiText.error(e));
         }
     }
 

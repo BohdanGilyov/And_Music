@@ -21,7 +21,12 @@ public final class LanguageManager {
     }
 
     public static ResourceBundle getBundle() {
-        return ResourceBundle.getBundle(BUNDLE_NAME, locale);
+        return bundle(BUNDLE_NAME);
+    }
+
+    public static ResourceBundle bundle(String baseName) {
+        return ResourceBundle.getBundle(baseName, locale,
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
     }
 
     public static String text(String key, Object... arguments) {
@@ -67,12 +72,14 @@ public final class LanguageManager {
     }
 
     private static Locale loadLocale() {
+        String system = Locale.getDefault().getLanguage();
+        String fallback = switch (system) { case "sk", "uk" -> system; default -> "en"; };
         String language;
         try {
             language = Preferences.userNodeForPackage(LanguageManager.class)
-                    .get("language", "en");
+                    .get("language", fallback);
         } catch (SecurityException | IllegalStateException e) {
-            language = "en";
+            language = fallback;
         }
         return switch (language) {
             case "sk" -> Locale.forLanguageTag("sk");

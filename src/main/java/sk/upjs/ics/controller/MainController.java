@@ -66,8 +66,16 @@ public class MainController {
     @FXML private Label currentTrackTitleLabel;
     @FXML private Label currentTrackArtistLabel;
 
-    @FXML private VBox collectionItems, libraryItems, discoverItems, recentItems;
+    @FXML private VBox collectionItems, discoverItems, recentItems;
     @FXML private ImageView trackCover;
+    @FXML private Button favoriteButton;
+    private final sk.upjs.ics.player.PlaybackQueue queue = new sk.upjs.ics.player.PlaybackQueue();
+    private final Button previous = new Button("⏮");
+    private final Button next = new Button("⏭");
+    private final Button mode = new Button();
+    private final Button queueButton = new Button("☷");
+    private Long favoriteSongId;
+    private boolean favorite;
     private final Map<VBox, Task<?>> homeLoads = new HashMap<>();
 
     private User user;
@@ -97,6 +105,8 @@ public class MainController {
         ThemeManager.bindToggle(themeButton);
         initializeLanguageBox();
         playback = new PlaybackSession(Factory.INSTANCE.getPlaybackService(), playerStatus::setText, this::loadRecent);
+        playback.setOnFinished(() -> playQueued(queue.next(true)));
+        playerStatus.setText(sk.upjs.ics.ui.UiText.text("state.ready"));
         installPlayerControls();
         timer = new Timeline(new KeyFrame(Duration.millis(250), event -> refreshPlayer()));
         timer.setCycleCount(Timeline.INDEFINITE);
@@ -190,9 +200,10 @@ public class MainController {
         BorderPane root = (BorderPane) centerContent.getParent();
         Node oldBottom = root.getBottom();
         root.setBottom(null);
-        Label volumeLabel = new Label("Volume");
-        HBox controls = new HBox(12, playPause, stop, position, time,
-                volumeLabel, volume, playerStatus);
+        Label volumeLabel = new Label(sk.upjs.ics.ui.UiText.text("player.volume"));
+        stop.setText(sk.upjs.ics.ui.UiText.text("player.stop"));
+        HBox controls = new HBox(8, previous, playPause, next, stop, mode, queueButton,
+                position, time, volumeLabel, volume, playerStatus);
         controls.setAlignment(Pos.CENTER_LEFT);
         controls.setPadding(new Insets(0, 24, 12, 24));
         HBox.setHgrow(position, Priority.ALWAYS);
@@ -201,9 +212,18 @@ public class MainController {
         for (Label label : new Label[]{time, playerStatus, volumeLabel}) {
             label.setStyle("-fx-text-fill: -music-muted;");
         }
-        for (Button button : new Button[]{playPause, stop}) {
+        for (Button button : new Button[]{previous, playPause, next, stop, mode, queueButton}) {
             button.setStyle("-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-cursor: hand;");
         }
+        previous.setTooltip(new Tooltip(updateText("previous")));
+        next.setTooltip(new Tooltip(updateText("next")));
+        queueButton.setTooltip(new Tooltip(updateText("queue")));
+        previous.setOnAction(e -> playQueued(queue.previous()));
+        next.setOnAction(e -> playQueued(queue.next(false)));
+        mode.setOnAction(e -> { queue.cycleMode(); updateQueueControls(); });
+        queueButton.setOnAction(e -> showQueue());
+        updateQueueControls();
+        renderFavorite();
         VBox bottom = new VBox(oldBottom, controls);
         bottom.setStyle("-fx-background-color: -music-surface;");
         root.setBottom(bottom);
@@ -232,10 +252,12 @@ public class MainController {
         position.setDisable(duration <= 0);
         time.setText(formatTime(position.isValueChanging() ? position.getValue() : elapsed)
                 + " / " + formatTime(duration));
-        playPause.setText(playback.isPlaying() ? "Pause" : "Play");
+        playPause.setText(sk.upjs.ics.ui.UiText.text(playback.isPlaying() ? "player.pause" : "player.play"));
         playPause.setDisable(!playback.canPause());
         boolean active = playback.hasTrack();
         stop.setDisable(!active);
+        updateQueueControls();
+        refreshFavorite();
         if (!active && showingTrack) {
             trackCover.setImage(null);
             currentTrackTitleLabel.setText(LanguageManager.text("player.empty"));
@@ -253,7 +275,112 @@ public class MainController {
     }
 
     private void playTrack(SearchResult result) {
-        if (disposed || user == null || user.getId() == null) return;
+        if (result == null || !result.playable()) return;
+        queue.start(result, List.of(result), false);
+        playQueued(result);
+    }
+
+    private void playPlaylistTrack(SearchResult result, List<SearchResult> tracks) {
+        if (result == null || !result.playable()) return;
+        queue.start(result, tracks, true);
+        playQueued(result);
+    }
+
+    private static String updateText(String key) {
+        return sk.upjs.ics.ui.MusicUpdateText.text(key);
+    }
+
+    private void updateQueueControls() {
+        previous.setDisable(!queue.hasPrevious());
+        next.setDisable(!queue.hasNext());
+        queueButton.setDisable(queue.tracks().isEmpty());
+        mode.setText(switch (queue.mode()) {
+            case OFF -> "↻";
+            case ONE -> "↻1";
+            case ALL -> "↻∞";
+            case SHUFFLE -> "⤨";
+        });
+        String description = updateText("mode." + queue.mode().name().toLowerCase(Locale.ROOT));
+        if (!description.equals(mode.getAccessibleText())) {
+            mode.setTooltip(new Tooltip(description));
+            mode.setAccessibleText(description);
+        }
+    }
+
+    private void showQueue() {
+        Dialog<SearchResult> dialog = new Dialog<>();
+        dialog.initOwner(centerContent.getScene().getWindow());
+        WindowFrame.style(dialog);
+        dialog.setTitle(updateText("queue"));
+        dialog.setHeaderText(updateText("queue"));
+        ListView<SearchResult> list = new ListView<>();
+        list.getItems().setAll(queue.tracks());
+        list.setCellFactory(view -> new ListCell<>() {
+            @Override protected void updateItem(SearchResult track, boolean empty) {
+                super.updateItem(track, empty);
+                setText(empty || track == null ? null : (getIndex() == queue.index() ? "▶ " : "")
+                        + track.title() + " · " + track.artist());
+            }
+        });
+        list.getSelectionModel().select(queue.index());
+        dialog.getDialogPane().setContent(list);
+        ButtonType play = new ButtonType(sk.upjs.ics.ui.UiText.text("player.play"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType close = new ButtonType(LanguageManager.text("common.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().setAll(play, close);
+        dialog.setResultConverter(button -> button == play ? list.getSelectionModel().getSelectedItem() : null);
+        dialog.showAndWait().ifPresent(track -> {
+            int selected = queue.tracks().indexOf(track);
+            if (selected >= 0) playQueued(queue.select(selected));
+        });
+    }
+
+    private void refreshFavorite() {
+        Long id = playback.songId();
+        favoriteButton.setDisable(id == null || user == null || user.getId() == null);
+        if (id == null) {
+            if (favorite) { favorite = false; renderFavorite(); }
+            favoriteSongId = null;
+            return;
+        }
+        if (Objects.equals(id, favoriteSongId)) return;
+        favoriteSongId = id;
+        favorite = false;
+        if (id != null && user != null && user.getId() != null) {
+            try {
+                favorite = Factory.INSTANCE.getFavoriteSongService().isFavorite(user.getId(), id);
+            } catch (RuntimeException error) {
+                LOG.log(Level.WARNING, "Could not load favorite", error);
+                favoriteButton.setDisable(true);
+            }
+        }
+        renderFavorite();
+    }
+
+    private void renderFavorite() {
+        favoriteButton.setText(favorite ? "♥" : "♡");
+        favoriteButton.setStyle("-fx-background-color: transparent; -fx-font-size: 30px; -fx-cursor: hand; -fx-text-fill: "
+                + (favorite ? "#e34d76" : "-music-accent-text") + ";");
+        favoriteButton.setTooltip(new Tooltip(updateText(favorite ? "favorite.remove" : "favorite.add")));
+    }
+
+    @FXML private void toggleFavorite() {
+        Long id = playback.songId();
+        if (id == null || user == null) return;
+        try {
+            var service = Factory.INSTANCE.getFavoriteSongService();
+            if (service.isFavorite(user.getId(), id)) service.removeFavorite(user.getId(), id);
+            else service.addFavorite(user.getId(), id);
+            favorite = service.isFavorite(user.getId(), id);
+            favoriteSongId = id;
+            renderFavorite();
+        } catch (RuntimeException error) {
+            LOG.log(Level.WARNING, "Favorite operation failed", error);
+            showError(updateText("favorites"), sk.upjs.ics.ui.UiText.error(error));
+        }
+    }
+
+    private void playQueued(SearchResult result) {
+        if (result == null || disposed || user == null || user.getId() == null) return;
         showingTrack = true;
         currentTrackTitleLabel.setText(result.title());
         currentTrackArtistLabel.setText(result.artist());
@@ -274,24 +401,15 @@ public class MainController {
         }
     }
 
-    private record LibraryItems(List<Playlist> playlists, List<SearchResult> favorites) {}
-
     private void refreshHome() {
         if (disposed || user == null || user.getId() == null) return;
         long userId = user.getId();
-        loadHome(libraryItems, () -> new LibraryItems(
-                Factory.INSTANCE.getPlaylistService().getUserPlaylists(userId),
-                describe(Factory.INSTANCE.getFavoriteSongService().getFavorites(userId))), items -> {
+        loadHome(collectionItems, () -> Factory.INSTANCE.getPlaylistService().getUserPlaylists(userId), playlists -> {
             collectionItems.getChildren().clear();
-            libraryItems.getChildren().clear();
-            for (Playlist playlist : items.playlists()) {
-                for (VBox box : List.of(collectionItems, libraryItems)) {
-                    box.getChildren().add(homeButton(playlist.getName(), () -> openPlaylists(playlist)));
-                }
+            collectionItems.getChildren().add(homeButton("♥ " + updateText("favorites"), () -> openPlaylists(null, true)));
+            for (Playlist playlist : playlists) {
+                collectionItems.getChildren().add(homeButton(playlist.getName(), () -> openPlaylists(playlist)));
             }
-            if (items.playlists().isEmpty()) homeMessage(collectionItems, "main.playlists.empty");
-            for (SearchResult song : items.favorites()) libraryItems.getChildren().add(trackButton(song));
-            if (libraryItems.getChildren().isEmpty()) homeMessage(libraryItems, "main.library.description");
         });
         loadHome(discoverItems, () -> {
             List<Song> songs = Factory.INSTANCE.getDiscoverService().getDailySongs(userId, 5);
@@ -333,7 +451,6 @@ public class MainController {
             if (!homeLoads.remove(section, task)) return;
             LOG.log(Level.WARNING, "Could not load home section", task.getException());
             homeMessage(section, "home.failed");
-            if (section == libraryItems) homeMessage(collectionItems, "home.failed");
         });
         Thread thread = new Thread(task, "home-content");
         thread.setDaemon(true);
@@ -415,28 +532,35 @@ public class MainController {
             stage.setResizable(false);
             stage.setOnHidden(event -> refreshHome());
             stage.show();
-        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("account.windowFailed"), e.getMessage()); }
+        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("account.windowFailed"), sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     @FXML private void handleOpenPlaylists() { openPlaylists(null); }
 
-    private void openPlaylists(Playlist selected) {
+    private void openPlaylists(Playlist selected) { openPlaylists(selected, false); }
+
+    private void openPlaylists(Playlist selected, boolean favorites) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Playlist.fxml"));
             loader.setResources(LanguageManager.getBundle());
             Parent view = loader.load();
             PlaylistController controller = loader.getController();
-            controller.setOnPlay(this::playTrack);
+            controller.setOnPlay(this::playPlaylistTrack);
             controller.setUser(user);
-            if (selected != null) controller.selectPlaylist(selected);
+            if (favorites) controller.showFavorites();
+            else if (selected != null) controller.selectPlaylist(selected);
             Stage stage = new Stage(StageStyle.UNDECORATED);
             stage.setTitle(LanguageManager.text("app.playlists.title"));
             stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(userAvatarButton.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
-            stage.setOnHidden(event -> refreshHome());
+            stage.setOnHidden(event -> {
+                favoriteSongId = null;
+                refreshFavorite();
+                refreshHome();
+            });
             stage.show();
-        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.playlistsUnavailable"), e.getMessage()); }
+        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.playlistsUnavailable"), sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     @FXML private void handleSearch() {
@@ -448,18 +572,19 @@ public class MainController {
             Parent view = loader.load();
             SearchController controller = loader.getController();
             controller.setOnPlay(this::playTrack);
+            controller.setOnPlaylistPlay(this::playPlaylistTrack);
             controller.setUser(user);
             disposeCenterControllers();
             searchController = controller;
             centerContent.getChildren().setAll(view);
             updateNavigation(false, false);
             controller.search(query);
-        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.searchUnavailable"), e.getMessage()); }
+        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.searchUnavailable"), sk.upjs.ics.ui.UiText.error(e)); }
     }
 
     @FXML private void handleDiscover() {
         if (disposed || discoverController != null) return;
-        ResourceBundle bundle = ResourceBundle.getBundle("sk.upjs.ics.discover", LanguageManager.getLocale());
+        ResourceBundle bundle = LanguageManager.bundle("sk.upjs.ics.discover");
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Discover.fxml"));
             loader.setResources(bundle);

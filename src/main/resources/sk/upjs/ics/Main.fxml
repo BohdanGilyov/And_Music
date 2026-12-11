@@ -93,14 +93,6 @@
                         <Label style="-fx-text-fill: -music-secondary; -fx-font-size: 13px;" text="%main.hero.description" wrapText="true" />
                     </VBox>
 
-                    <VBox spacing="14.0" style="-fx-background-color: -music-surface; -fx-background-radius: 14; -fx-border-color: -music-border; -fx-border-radius: 14;">
-                        <padding>
-                            <Insets bottom="22.0" left="22.0" right="22.0" top="22.0" />
-                        </padding>
-                        <Label style="-fx-text-fill: -music-text; -fx-font-size: 18px; -fx-font-weight: bold;" text="%main.library.title" />
-                        <VBox fx:id="libraryItems" spacing="6"/>
-                    </VBox>
-
                     <HBox spacing="16.0">
                         <VBox spacing="10.0" style="-fx-background-color: -music-surface; -fx-background-radius: 14; -fx-border-color: -music-border; -fx-border-radius: 14;" HBox.hgrow="ALWAYS">
                             <padding>
@@ -138,7 +130,8 @@
                 <Label fx:id="currentTrackArtistLabel" style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%player.choose" />
             </VBox>
             <Region HBox.hgrow="ALWAYS" />
-            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 12px;" text="%player.label" />
+            <Button fx:id="favoriteButton" text="♡" disable="true" onAction="#toggleFavorite"
+                    style="-fx-background-color: transparent; -fx-text-fill: -music-accent-text; -fx-font-size: 30px; -fx-cursor: hand;" />
         </HBox>
     </bottom>
 </BorderPane>

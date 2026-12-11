@@ -22,8 +22,12 @@ import sk.upjs.ics.service.PlaylistService;
 import sk.upjs.ics.ui.LanguageManager;
 
 import javafx.scene.input.MouseButton;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import sk.upjs.ics.model.SearchResult;
-import java.util.function.Consumer;
+import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -57,12 +61,15 @@ public class PlaylistController {
     private Label songsEmptyLabel;
 
     @FXML private Button playButton;
-    private Consumer<SearchResult> onPlay;
+    @FXML private Button favoritesButton;
+    private BiConsumer<SearchResult, List<SearchResult>> onPlay;
+    private boolean favoritesView;
     private User user;
     private final PlaylistService playlistService = Factory.INSTANCE.getPlaylistService();
 
     @FXML
     private void initialize() {
+        favoritesButton.setText("♥ " + sk.upjs.ics.ui.MusicUpdateText.text("favorites"));
         playlistListView.setCellFactory(list -> new ListCell<>() {
             @Override
             protected void updateItem(Playlist playlist, boolean empty) {
@@ -84,13 +91,25 @@ public class PlaylistController {
             @Override
             protected void updateItem(Song song, boolean empty) {
                 super.updateItem(song, empty);
-                if (empty || song == null) {
-                    setText(null);
-                } else {
+                setText(null);
+                setGraphic(null);
+                if (!empty && song != null) {
                     String title = song.getTitle() == null
                             ? LanguageManager.text("playlist.untitled") : song.getTitle();
                     Integer duration = song.getDurationSeconds();
-                    setText(duration == null ? title : title + "  •  " + formatDuration(duration));
+                    Label label = new Label(duration == null ? title : title + "  •  " + formatDuration(duration));
+                    label.setStyle("-fx-text-fill: -music-text;");
+                    Region spacer = new Region();
+                    HBox.setHgrow(spacer, Priority.ALWAYS);
+                    Button remove = new Button(favoritesView ? "♥" : "×");
+                    remove.setStyle("-fx-background-color: transparent; -fx-text-fill: #e34d76; -fx-font-size: 20px; -fx-cursor: hand;");
+                    remove.setTooltip(new javafx.scene.control.Tooltip(sk.upjs.ics.ui.MusicUpdateText.text(
+                            favoritesView ? "favorite.remove" : "playlist.remove")));
+                    remove.setOnMouseClicked(e -> e.consume());
+                    remove.setOnAction(e -> removeSong(song));
+                    HBox row = new HBox(8, label, spacer, remove);
+                    row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                    setGraphic(row);
                 }
             }
         });
@@ -99,8 +118,53 @@ public class PlaylistController {
                         showPlaylist(selectedPlaylist));
     }
 
-    public void setOnPlay(Consumer<SearchResult> onPlay) {
+    public void setOnPlay(BiConsumer<SearchResult, List<SearchResult>> onPlay) {
         this.onPlay = Objects.requireNonNull(onPlay);
+    }
+
+    @FXML public void showFavorites() {
+        if (!hasSavedUser()) return;
+        playlistListView.getSelectionModel().clearSelection();
+        favoritesView = true;
+        playlistNameField.setText(sk.upjs.ics.ui.MusicUpdateText.text("favorites"));
+        playlistNameField.setDisable(true);
+        publicCheckBox.setSelected(false);
+        publicCheckBox.setDisable(true);
+        saveButton.setDisable(true);
+        deleteButton.setDisable(true);
+        try {
+            songListView.getItems().setAll(Factory.INSTANCE.getFavoriteSongService().getFavorites(user.getId()));
+            songListView.refresh();
+            updateEmpty();
+            statusLabel.setText(sk.upjs.ics.ui.MusicUpdateText.text("favorites"));
+        } catch (RuntimeException error) {
+            songListView.getItems().clear();
+            updateEmpty();
+            showOperationError(error);
+        }
+    }
+
+    private void updateEmpty() {
+        boolean empty = songListView.getItems().isEmpty();
+        songsEmptyLabel.setText(LanguageManager.text("playlist.noSongs"));
+        songsEmptyLabel.setVisible(empty);
+        songsEmptyLabel.setManaged(empty);
+    }
+
+    private void removeSong(Song song) {
+        if (!hasSavedUser()) return;
+        try {
+            if (favoritesView) {
+                Factory.INSTANCE.getFavoriteSongService().removeFavorite(user.getId(), song.getId());
+            } else {
+                Playlist selected = playlistListView.getSelectionModel().getSelectedItem();
+                if (selected == null) return;
+                playlistService.removeSong(user.getId(), selected.getId(), song.getId());
+            }
+            songListView.getItems().remove(song);
+            updateEmpty();
+            statusLabel.setText(sk.upjs.ics.ui.MusicUpdateText.text("playlist.removed"));
+        } catch (RuntimeException error) { showOperationError(error); }
     }
 
     @FXML private void handlePlaySong() {
@@ -115,7 +179,9 @@ public class PlaylistController {
                 statusLabel.setText(LanguageManager.text("player.failed.detail"));
                 return;
             }
-            onPlay.accept(track);
+            List<SearchResult> tracks = songListView.getItems().stream()
+                    .map(Factory.INSTANCE.getSearchService()::describe).toList();
+            onPlay.accept(track, tracks);
             handleClose();
         } catch (RuntimeException e) { showOperationError(e); }
     }
@@ -225,6 +291,7 @@ public class PlaylistController {
     }
 
     private void showPlaylist(Playlist playlist) {
+        favoritesView = false;
         boolean selected = playlist != null;
         playlistNameField.setDisable(!selected);
         publicCheckBox.setDisable(!selected);
@@ -255,7 +322,7 @@ public class PlaylistController {
             songsEmptyLabel.setText(LanguageManager.text("playlist.songsUnavailable"));
             statusLabel.setText(LanguageManager.text("playlist.loadSongsFailed"));
         } catch (IllegalArgumentException e) {
-            songsEmptyLabel.setText(e.getMessage());
+            songsEmptyLabel.setText(sk.upjs.ics.ui.UiText.error(e));
             statusLabel.setText(LanguageManager.text("playlist.loadSongsFailed"));
         }
     }
@@ -278,9 +345,9 @@ public class PlaylistController {
     }
 
     private void showOperationError(RuntimeException error) {
-        statusLabel.setText(error.getMessage() == null
-                ? LanguageManager.text("playlist.operationFailed")
-                : error.getMessage());
+        statusLabel.setText(sk.upjs.ics.ui.UiText.error(error));
+        java.util.logging.Logger.getLogger(PlaylistController.class.getName())
+                .log(java.util.logging.Level.WARNING, "Playlist operation failed", error);
     }
 
     private String formatDuration(int seconds) {

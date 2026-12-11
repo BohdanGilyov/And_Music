@@ -56,6 +56,8 @@
                     <Button onAction="#handleCreatePlaylist" text="%playlist.create"
                             style="-fx-background-color: -music-accent; -fx-text-fill: -music-on-accent; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
                 </HBox>
+                <Button fx:id="favoritesButton" onAction="#showFavorites" maxWidth="Infinity"
+                        style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-cursor: hand;"/>
                 <ListView fx:id="playlistListView" VBox.vgrow="ALWAYS"
                           style="-fx-background-color: -music-background; -fx-control-inner-background: -music-background; -fx-background-radius: 8;"/>
             </VBox>

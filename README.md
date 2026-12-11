@@ -1,0 +1,48 @@
+# &Music / And_Music
+
+JavaFX 21 music player and catalog with PostgreSQL 17 and Jamendo REST API.
+
+## Requirements
+
+- Linux (or Windows), OpenJDK 21, Maven, Docker Engine and Docker Compose.
+- A graphical desktop and the operating system audio/media support for JavaFX Media.
+- A Jamendo client ID for online search and streaming; the local catalog does not need it.
+
+## Run on Linux
+
+```sh
+cp .env.example .env
+# Edit .env: DB_PASSWORD, DB_PORT and JAMENDO_CLIENT_ID.
+set -a
+. ./.env
+set +a
+docker compose up -d
+# Wait until PostgreSQL accepts connections:
+docker compose exec postgres pg_isready -U postgres -d and_music
+mvn clean javafx:run
+```
+
+Run the readiness command again if the database is still starting. Use a shell-safe password or quote it appropriately. Docker initializes the schema on the first startup of an empty volume. Existing databases from older commits may need `database/migrations/001_add_user_active.sql` (inspect the schema before applying a migration). Do not remove the data volume unless you deliberately want to delete all application data.
+
+Windows PowerShell: set the corresponding `$env:DB_PASSWORD`, `$env:DB_PORT`, `$env:JAMENDO_CLIENT_ID` variables before invoking Maven. Docker Compose also reads `.env`.
+
+## Tests
+
+```sh
+mvn clean test
+```
+
+Docker must be running; Testcontainers creates an independent PostgreSQL test database. Queue tests do not require JavaFX or Docker.
+
+## Playback
+
+Click a song in a personal, public, or Favorite Songs playlist to create the playback queue. Previous/next navigate that queue. The list button displays the queue and lets you select a song. The repeat button cycles normal playback, repeat one, repeat playlist and shuffle playlist (only normal and repeat one are available outside a playlist). Shuffle visits all tracks in random order before starting another shuffled cycle. The queue is a snapshot of the playlist when playback starts; reopen the playlist and select a track to refresh it after edits. The heart in the player adds/removes the current song from the private Favorite Songs collection after the track has been resolved in the database. It works for Jamendo tracks too. Removing a song from a playlist does not delete the song from the catalog.
+
+## Architecture
+
+JavaFX/FXML/CSS → controllers → services → DAO → PostgreSQL / Jamendo REST.
+Spring JdbcTemplate and HikariCP manage database connections. Factory supplies services and DAO instances. The application stores settings with Java Preferences and supports English, Slovak and Ukrainian. JUnit and Testcontainers exercise the persistence and service layers.
+
+## Security
+
+Never commit `.env` or real credentials. If `.env` is already tracked, run `git rm --cached .env` (this keeps the local file), then commit the removal. Rotate any credentials that were previously committed; removing the file from the latest commit does not erase Git history.
