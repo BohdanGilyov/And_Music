@@ -62,6 +62,36 @@ class SearchServiceTest extends ServiceTestBase {
         assertEquals(artist.getName(), result.tracks().getFirst().artist());
     }
 
+    @Test void filtersByBothGenreAndMood() throws Exception {
+        User musician = newMusician();
+        Artist artist = newArtist(musician);
+        Genre rock = factory.getGenreDAO().findByName("Rock");
+        Mood happy = factory.getMoodDAO().findByName("Happy");
+        Mood sad = factory.getMoodDAO().findByName("Sad");
+        Song matching = newSong(musician, artist, true);
+        matching.setGenreId(rock.getId());
+        matching.setMoodId(happy.getId());
+        factory.getSongDAO().update(matching);
+        Song wrongMood = newSong(musician, artist, true);
+        wrongMood.setGenreId(rock.getId());
+        wrongMood.setMoodId(sad.getId());
+        factory.getSongDAO().update(wrongMood);
+        Song hidden = newSong(musician, artist, false);
+        hidden.setGenreId(rock.getId());
+        hidden.setMoodId(happy.getId());
+        factory.getSongDAO().update(hidden);
+        JamendoDAO fake = new JamendoDAO() {
+            @Override public List<JamendoTrack> search(String query) { return List.of(); }
+            @Override public List<JamendoTrack> search(String query, List<String> tags) {
+                assertEquals(List.of("rock", "happy"), tags);
+                return List.of();
+            }
+        };
+        SearchService.Results result = service(fake).search(artist.getName(), rock, happy);
+        assertFalse(result.jamendoUnavailable());
+        assertEquals(List.of(matching.getId()), result.tracks().stream().map(SearchResult::songId).toList());
+    }
+
     @Test void blankQueryDoesNotCallApi() throws Exception {
         SearchService service = service(q -> { fail("API should not be called"); return List.of(); });
         assertTrue(service.search("  ").tracks().isEmpty());

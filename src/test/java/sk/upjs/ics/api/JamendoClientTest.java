@@ -69,6 +69,14 @@ class JamendoClientTest {
     }
 
     @Test
+    void testSearchByGenreAndMoodWithoutQuery() throws Exception {
+        respond(200, "{\"headers\":{\"code\":0},\"results\":[]}");
+        assertTrue(dao.search("", List.of("rock", "happy")).isEmpty());
+        assertTrue(requestQuery.get().contains("tags=rock+happy"));
+        assertFalse(requestQuery.get().contains("search="));
+    }
+
+    @Test
     void testHttpError() {
         respond(503, "Unavailable");
         IOException error = assertThrows(IOException.class, () -> dao.search("rock"));

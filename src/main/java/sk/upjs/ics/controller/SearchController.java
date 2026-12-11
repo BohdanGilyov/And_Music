@@ -9,23 +9,42 @@ import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 import sk.upjs.ics.Factory;
+import sk.upjs.ics.model.Genre;
+import sk.upjs.ics.model.Mood;
 import sk.upjs.ics.model.Playlist;
 import sk.upjs.ics.model.SearchResult;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.service.SearchService;
+import sk.upjs.ics.ui.LanguageManager;
 import sk.upjs.ics.ui.ThemeManager;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.ResourceBundle;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 public class SearchController {
     @FXML private Label queryLabel;
     @FXML private Label searchStatusLabel;
     @FXML private VBox searchResultsContainer;
+    @FXML private ComboBox<Genre> genreBox;
+    @FXML private ComboBox<Mood> moodBox;
+    @FXML private Label genreLabel;
+    @FXML private Label moodLabel;
+    @FXML private Label filterStatusLabel;
+    @FXML private Button resetFiltersButton;
 
+    private final ResourceBundle filterTexts = ResourceBundle.getBundle(
+            "sk.upjs.ics.search_filters", LanguageManager.getLocale());
+    private record FilterOptions(List<Genre> genres, List<Mood> moods) {}
+    private Task<FilterOptions> filterLoad;
+    private boolean updatingFilters;
+    private String lastQuery = "";
     private Task<SearchService.Results> activeSearch;
     private final List<Task<?>> playlistTasks = new ArrayList<>();
     private Consumer<SearchResult> onPlay = track -> {};
@@ -34,34 +53,108 @@ public class SearchController {
 
     public void setUser(User user) { this.user = user; }
     public void setOnPlay(Consumer<SearchResult> onPlay) { this.onPlay = onPlay; }
-    @FXML private void initialize() { searchStatusLabel.setText("Search PostgreSQL and Jamendo."); }
+    @FXML private void initialize() {
+        genreLabel.setText(filterText("genre"));
+        moodLabel.setText(filterText("mood"));
+        genreBox.setPromptText(filterText("allGenres"));
+        moodBox.setPromptText(filterText("allMoods"));
+        resetFiltersButton.setText(filterText("reset"));
+        genreBox.setConverter(nameConverter(Genre::getName));
+        moodBox.setConverter(nameConverter(Mood::getName));
+        searchStatusLabel.setText(filterText("prompt"));
+        loadFilters();
+    }
+
+    private <T> StringConverter<T> nameConverter(Function<T, String> name) {
+        return new StringConverter<>() {
+            @Override public String toString(T value) { return value == null ? "" : name.apply(value); }
+            @Override public T fromString(String value) { return null; } // non-editable ComboBox
+        };
+    }
+
+    private void loadFilters() {
+        genreBox.setDisable(true);
+        moodBox.setDisable(true);
+        resetFiltersButton.setDisable(true);
+        filterStatusLabel.setText(filterText("loadingFilters"));
+        Task<FilterOptions> task = new Task<>() {
+            @Override protected FilterOptions call() {
+                return new FilterOptions(Factory.INSTANCE.getGenreDAO().findAll(),
+                        Factory.INSTANCE.getMoodDAO().findAll());
+            }
+        };
+        filterLoad = task;
+        task.setOnSucceeded(event -> {
+            if (disposed || filterLoad != task) return;
+            updatingFilters = true;
+            try {
+                genreBox.getItems().setAll(task.getValue().genres());
+                moodBox.getItems().setAll(task.getValue().moods());
+            } finally { updatingFilters = false; }
+            genreBox.setDisable(false);
+            moodBox.setDisable(false);
+            resetFiltersButton.setDisable(false);
+            filterStatusLabel.setText("");
+            filterLoad = null;
+        });
+        task.setOnFailed(event -> {
+            if (disposed || filterLoad != task) return;
+            filterStatusLabel.setText(filterText("filtersFailed"));
+            filterLoad = null;
+        });
+        start(task, "search-filters");
+    }
+
+    @FXML private void handleFilterChanged() {
+        if (!updatingFilters && !disposed) search(lastQuery);
+    }
+
+    @FXML private void handleResetFilters() {
+        updatingFilters = true;
+        try {
+            genreBox.setValue(null);
+            moodBox.setValue(null);
+        } finally { updatingFilters = false; }
+        search(lastQuery);
+    }
+
+    private String filterText(String key, Object... args) {
+        String pattern = filterTexts.getString(key);
+        return args.length == 0 ? pattern : new MessageFormat(pattern, filterTexts.getLocale()).format(args);
+    }
 
     public void search(String rawQuery) {
         if (disposed) return;
         cancelSearch();
         String query = rawQuery == null ? "" : rawQuery.trim();
-        queryLabel.setText(query.isEmpty() ? "Search results" : "Results for \"" + query + "\"");
+        lastQuery = query;
+        Genre genre = genreBox.getValue();
+        Mood mood = moodBox.getValue();
+        queryLabel.setText(query.isEmpty() ? filterText("title") : filterText("resultsFor", query));
         searchResultsContainer.getChildren().clear();
-        if (query.isEmpty()) { searchStatusLabel.setText("Enter a song, artist or album name."); return; }
-        searchStatusLabel.setText("Searching...");
+        if (query.isEmpty() && genre == null && mood == null) {
+            searchStatusLabel.setText(filterText("prompt"));
+            return;
+        }
+        searchStatusLabel.setText(filterText("searching"));
         Task<SearchService.Results> task = new Task<>() {
             @Override protected SearchService.Results call() throws Exception {
-                return Factory.INSTANCE.getSearchService().search(query);
+                return Factory.INSTANCE.getSearchService().search(query, genre, mood);
             }
         };
         activeSearch = task;
         task.setOnSucceeded(event -> {
             if (disposed || activeSearch != task) return;
             SearchService.Results results = task.getValue();
-            searchStatusLabel.setText((results.tracks().isEmpty() ? "No tracks found." :
-                    "Found " + results.tracks().size() + " tracks.")
-                    + (results.jamendoUnavailable() ? " Jamendo unavailable; showing local results." : ""));
+            searchStatusLabel.setText((results.tracks().isEmpty() ? filterText("empty") :
+                    filterText("found", results.tracks().size()))
+                    + (results.jamendoUnavailable() ? " " + filterText("localOnly") : ""));
             results.tracks().forEach(track -> searchResultsContainer.getChildren().add(createTrackRow(track)));
             activeSearch = null;
         });
         task.setOnFailed(event -> {
             if (disposed || activeSearch != task) return;
-            searchStatusLabel.setText("Search failed: " + message(task.getException()));
+            searchStatusLabel.setText(filterText("searchFailed", message(task.getException())));
             activeSearch = null;
         });
         start(task, "music-search");
@@ -173,6 +266,8 @@ public class SearchController {
     public void dispose() {
         disposed = true;
         cancelSearch();
+        if (filterLoad != null) filterLoad.cancel();
+        filterLoad = null;
         for (Task<?> task : new ArrayList<>(playlistTasks)) task.cancel();
         playlistTasks.clear();
     }

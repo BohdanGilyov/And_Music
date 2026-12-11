@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 public class SearchService {
@@ -30,28 +32,64 @@ public class SearchService {
     }
 
     public Results search(String query) throws InterruptedException {
-        if (query == null || query.isBlank()) return new Results(List.of(), false);
-        String text = query.trim();
+        return search(query, null, null);
+    }
+
+    public Results search(String query, Genre genre, Mood mood) throws InterruptedException {
+        String text = query == null ? "" : query.trim();
+        boolean filtered = genre != null || mood != null;
+        if (text.isEmpty() && !filtered) return new Results(List.of(), false);
         List<SearchResult> result = new ArrayList<>();
         Set<Long> externalIds = new HashSet<>();
-        for (Song song : songs.search(text)) {
+        List<Song> local = text.isEmpty() ? songs.findAllPublic() : songs.search(text);
+        for (Song song : local) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            // DAO searches public songs by title, artist and album.
+            if (!song.isPublic() || !matches(song, genre, mood, false)) continue;
             if (song.getJamendoId() != null && !externalIds.add(song.getJamendoId())) continue;
             result.add(describe(song));
         }
+        List<String> tags = new ArrayList<>();
+        if (genre != null) tags.add(toTag(genre.getName()));
+        if (mood != null) tags.add(toTag(mood.getName()));
         try {
-            for (JamendoTrack track : jamendo.search(text)) {
+            List<JamendoTrack> remote = filtered ? jamendo.search(text, tags) : jamendo.search(text);
+            for (JamendoTrack track : remote) {
                 if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-                if (track.id() > 0 && externalIds.add(track.id())) {
-                    result.add(SearchResult.remote(track));
+                if (track.id() <= 0 || !externalIds.add(track.id())) continue;
+                if (filtered) {
+                    // A saved Jamendo track can have missing local genre/mood metadata.
+                    // Use the remote tag match only for missing fields, never for a
+                    // conflicting known field or a private local track.
+                    Song saved = songs.findByJamendoId(track.id());
+                    if (saved != null) {
+                        if (saved.isPublic() && matches(saved, genre, mood, true)) {
+                            result.add(describe(saved));
+                        }
+                        continue;
+                    }
                 }
+                result.add(SearchResult.remote(track));
             }
             return new Results(result, false);
         } catch (IOException | IllegalStateException e) {
-            // Local results remain usable if the network or Jamendo configuration fails.
             return new Results(result, true);
         }
+    }
+
+    private boolean matches(Song song, Genre genre, Mood mood, boolean allowMissing) {
+        return (genre == null || Objects.equals(genre.getId(), song.getGenreId())
+                || (allowMissing && song.getGenreId() == null))
+                && (mood == null || Objects.equals(mood.getId(), song.getMoodId())
+                || (allowMissing && song.getMoodId() == null));
+    }
+
+    private String toTag(String name) {
+        String normalized = name.trim().toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "hip hop" -> "hiphop";
+            case "r&b" -> "rnb";
+            default -> normalized.replace(" ", "");
+        };
     }
 
     public SearchResult describe(Song song) {

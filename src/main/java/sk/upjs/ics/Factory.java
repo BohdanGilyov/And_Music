@@ -3,7 +3,11 @@ package sk.upjs.ics;
 import sk.upjs.ics.DAO.*;
 import sk.upjs.ics.DAO.postgresqlDAO.*;
 import sk.upjs.ics.api.JamendoClient;
+import sk.upjs.ics.api.JamendoTrack;
 import sk.upjs.ics.service.*;
+
+import java.io.IOException;
+import java.util.List;
 
 public enum Factory {
     INSTANCE;
@@ -128,7 +132,16 @@ public enum Factory {
     }
     public synchronized SearchService getSearchService() {
         if (searchService == null) searchService = new SearchService(getSongDAO(), getArtistDAO(),
-                getAlbumDAO(), query -> getJamendoDAO().search(query));
+                getAlbumDAO(), new JamendoDAO() {
+                    @Override public List<JamendoTrack> search(String query)
+                            throws IOException, InterruptedException {
+                        return getJamendoDAO().search(query);
+                    }
+                    @Override public List<JamendoTrack> search(String query, List<String> tags)
+                            throws IOException, InterruptedException {
+                        return getJamendoDAO().search(query, tags);
+                    }
+                });
         return searchService;
     }
     public synchronized PlaybackService getPlaybackService() {

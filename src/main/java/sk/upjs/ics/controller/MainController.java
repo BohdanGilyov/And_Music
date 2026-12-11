@@ -296,7 +296,6 @@ public class MainController {
 
     @FXML private void handleSearch() {
         String query = searchField.getText() == null ? "" : searchField.getText().trim();
-        if (query.isEmpty()) { showHomeContent(); return; }
         if (searchController != null) { searchController.search(query); return; }
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Search.fxml"));
