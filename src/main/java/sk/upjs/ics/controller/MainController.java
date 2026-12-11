@@ -667,8 +667,37 @@ public class MainController {
         } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.playlistsUnavailable"), sk.upjs.ics.ui.UiText.error(e)); }
     }
 
+    private void showEasterEgg() {
+        var resource = getClass().getResource("/sk/upjs/ics/easterEgg.jpg");
+        if (resource == null) {
+            LOG.warning("Easter egg image is missing");
+            return;
+        }
+        Image image = new Image(resource.toExternalForm());
+        if (image.isError()) {
+            LOG.log(Level.WARNING, "Could not load easter egg image", image.getException());
+            return;
+        }
+        ImageView imageView = new ImageView(image);
+        imageView.setPreserveRatio(true);
+        imageView.setFitWidth(600);
+        imageView.setFitHeight(400);
+        StackPane content = new StackPane(imageView);
+        Stage stage = new Stage();
+        stage.initOwner(searchField.getScene().getWindow());
+        stage.setTitle(LanguageManager.text("search.easterEgg"));
+        stage.setScene(new Scene(content));
+        stage.setResizable(false);
+        stage.sizeToScene();
+        stage.show();
+    }
+
     @FXML private void handleSearch() {
         String query = searchField.getText() == null ? "" : searchField.getText().trim();
+        if ("meow".equalsIgnoreCase(query)) {
+            showEasterEgg();
+            return;
+        }
         if (searchController != null) { searchController.search(query); return; }
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Search.fxml"));

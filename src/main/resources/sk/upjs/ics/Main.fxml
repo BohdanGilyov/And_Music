@@ -89,6 +89,7 @@
                             <Insets bottom="26.0" left="26.0" right="26.0" top="26.0" />
                         </padding>
                         <Label style="-fx-text-fill: -music-accent-text; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.hero.title" />
+                        <Label style="-fx-text-fill: -music-text; -fx-font-size: 18px; -fx-font-weight: bold;" text="%main.hero.recommendations" />
                         <VBox fx:id="recommendationItems" spacing="6" />
                     </VBox>
 
