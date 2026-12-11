@@ -17,29 +17,38 @@
 
 <BorderPane minHeight="600.0" minWidth="860.0" prefHeight="720.0" prefWidth="1100.0" style="-fx-background-color: -music-background;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="sk.upjs.ics.controller.MainController">
     <left>
-        <VBox prefWidth="220.0" spacing="34.0" style="-fx-background-color: -music-surface; -fx-border-color: transparent -music-border transparent transparent;">
+        <BorderPane prefWidth="220.0" minHeight="0" style="-fx-background-color: -music-surface; -fx-border-color: transparent -music-border transparent transparent;">
             <padding>
-                <Insets bottom="24.0" left="24.0" right="20.0" top="28.0" />
+                <Insets bottom="14.0" left="20.0" right="20.0" top="16.0" />
             </padding>
-            <VBox spacing="12.0">
-                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.menu" />
-                <Button fx:id="homeButton" onAction="#handleHome" style="-fx-background-color: -music-accent-soft; -fx-background-radius: 8; -fx-text-fill: -music-accent-text; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="%main.home" />
-                <Button fx:id="discoverButton" onAction="#handleDiscover" style="-fx-background-color: transparent; -fx-background-radius: 8; -fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="%main.discover" />
-                <Button onAction="#handleOpenPlaylists" text="%main.library"
-                        style="-fx-background-color: transparent; -fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" />
-            </VBox>
-            <VBox spacing="12.0" minHeight="0" maxHeight="Infinity" VBox.vgrow="ALWAYS">
-                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.collection" />
-                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
-                            minHeight="0" maxHeight="Infinity" VBox.vgrow="ALWAYS">
-                    <content><VBox fx:id="collectionItems" spacing="5" maxWidth="Infinity"/></content>
-                </ScrollPane>
-            </VBox>
-            <ComboBox fx:id="languageBox" onAction="#handleLanguageChanged" maxWidth="Infinity" />
-            <Button fx:id="themeButton" onAction="#handleToggleTheme" text="%theme.toggle" maxWidth="Infinity"
-                    style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-padding: 10 12; -fx-cursor: hand;" />
-            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%main.tagline" wrapText="true" />
-        </VBox>
+            <top>
+                <VBox spacing="6.0">
+                    <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.menu" />
+                    <Button fx:id="homeButton" onAction="#handleHome" style="-fx-background-color: -music-accent-soft; -fx-background-radius: 8; -fx-text-fill: -music-accent-text; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="%main.home" />
+                    <Button fx:id="discoverButton" onAction="#handleDiscover" style="-fx-background-color: transparent; -fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" text="%main.discover" />
+                    <Button onAction="#handleOpenPlaylists" text="%main.library"
+                            style="-fx-background-color: transparent; -fx-text-fill: -music-secondary; -fx-font-size: 14px; -fx-padding: 10 12; -fx-cursor: hand;" />
+                </VBox>
+            </top>
+            <center>
+                <VBox spacing="8.0" minHeight="0" maxHeight="Infinity">
+                    <BorderPane.margin><Insets top="16.0" bottom="12.0" /></BorderPane.margin>
+                    <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.collection" />
+                    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                                minHeight="0" prefHeight="0" maxHeight="Infinity" maxWidth="Infinity" VBox.vgrow="ALWAYS">
+                        <content><VBox fx:id="collectionItems" spacing="5" maxWidth="Infinity"/></content>
+                    </ScrollPane>
+                </VBox>
+            </center>
+            <bottom>
+                <VBox spacing="10.0" fillWidth="true">
+                    <ComboBox fx:id="languageBox" onAction="#handleLanguageChanged" maxWidth="Infinity" />
+                    <Button fx:id="themeButton" onAction="#handleToggleTheme" text="%theme.toggle" maxWidth="Infinity"
+                            style="-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 8; -fx-padding: 10 12; -fx-cursor: hand;" />
+                    <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%main.tagline" wrapText="true" />
+                </VBox>
+            </bottom>
+        </BorderPane>
     </left>
 
     <top>
