@@ -26,6 +26,21 @@ Run the readiness command again if the database is still starting. Use a shell-s
 
 Windows PowerShell: set the corresponding `$env:DB_PASSWORD`, `$env:DB_PORT`, `$env:JAMENDO_CLIENT_ID` variables before invoking Maven. Docker Compose also reads `.env`.
 
+## Linux desktop / WSLg audio
+
+JavaFX Media needs the operating system audio libraries. On Ubuntu 24.04, install
+`libgtk-3-0t64`, `libavcodec60`, `libavformat60`, `libasound2t64`, `libasound2-plugins`,
+`pulseaudio-utils` and `alsa-utils` as needed. If WSLg has no ALSA card, verify
+`pactl info` and `speaker-test -D pulse -t sine -f 440 -c 2` (Ctrl+C to stop).
+If PulseAudio works but the default ALSA device does not, back up any existing
+`~/.asoundrc` and configure the default PCM and control devices as `type pulse`.
+Do not overwrite a working native Linux audio configuration. Keep `.env` local.
+Uploaded MP3 files use machine-local paths: a database copied from Windows may
+reference files that must be migrated or uploaded again on Linux.
+
+The queue opens inside the main window (queue button, close button or Escape).
+Linux uses native window decorations; all player controls use vector graphics.
+
 ## Tests
 
 ```sh

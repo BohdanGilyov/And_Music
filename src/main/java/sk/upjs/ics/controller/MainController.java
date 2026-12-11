@@ -2,6 +2,7 @@ package sk.upjs.ics.controller;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.animation.TranslateTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.concurrent.Task;
 import javafx.scene.image.Image;
@@ -23,15 +24,17 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import javafx.util.Duration;
@@ -39,6 +42,8 @@ import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.SearchResult;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.player.PlaybackSession;
+import sk.upjs.ics.ui.Icons;
+import sk.upjs.ics.ui.Icons.Symbol;
 import sk.upjs.ics.ui.LanguageManager;
 import sk.upjs.ics.ui.ThemeManager;
 import sk.upjs.ics.ui.WindowFrame;
@@ -68,14 +73,21 @@ public class MainController {
 
     @FXML private VBox collectionItems, recommendationItems, discoverItems, recentItems;
     @FXML private ImageView trackCover;
+    @FXML private Label trackCoverPlaceholder;
     @FXML private Button favoriteButton;
     @FXML private Button addToPlaylistButton;
     private boolean playlistAddBusy;
     private final sk.upjs.ics.player.PlaybackQueue queue = new sk.upjs.ics.player.PlaybackQueue();
-    private final Button previous = new Button("⏮");
-    private final Button next = new Button("⏭");
+    private final Button previous = new Button();
+    private final Button next = new Button();
     private final Button mode = new Button();
-    private final Button queueButton = new Button("☷");
+    private final Button queueButton = new Button();
+    private final VBox queuePanel = new VBox(12);
+    private final ListView<SearchResult> queueList = new ListView<>();
+    private final Button queuePlay = new Button();
+    private TranslateTransition queueSlide;
+    private boolean queueOpen;
+    private int renderedQueueIndex = -2;
     private Long favoriteSongId;
     private boolean favorite;
     private final Map<VBox, Task<?>> homeLoads = new HashMap<>();
@@ -85,8 +97,8 @@ public class MainController {
     private DiscoverController discoverController;
     private PlaybackSession playback;
     private Timeline timer;
-    private final Button playPause = new Button("Play");
-    private final Button stop = new Button("Stop");
+    private final Button playPause = new Button();
+    private final Button stop = new Button();
     private final Slider position = new Slider(0, 1, 0);
     private final Slider volume = new Slider(0, 100, 50);
     private final Label time = new Label("0:00 / 0:00");
@@ -181,7 +193,7 @@ public class MainController {
             showError(LanguageManager.text("language.label"), LanguageManager.text("language.saveFailed"));
             return;
         }
-        stage.setScene(nextScene);
+        WindowFrame.replaceScene(stage, nextScene, stage.getTitle());
         dispose();
     }
 
@@ -203,35 +215,44 @@ public class MainController {
     private void installPlayerControls() {
         // Preserve the existing Main.fxml and its title/artist labels and theme.
         BorderPane root = (BorderPane) centerContent.getParent();
+        installQueuePanel(root);
         Node oldBottom = root.getBottom();
         root.setBottom(null);
         Label volumeLabel = new Label(sk.upjs.ics.ui.UiText.text("player.volume"));
-        stop.setText(sk.upjs.ics.ui.UiText.text("player.stop"));
         HBox controls = new HBox(8, previous, playPause, next, stop, mode, queueButton,
                 position, time, volumeLabel, volume, playerStatus);
         controls.setAlignment(Pos.CENTER_LEFT);
         controls.setPadding(new Insets(0, 24, 12, 24));
         HBox.setHgrow(position, Priority.ALWAYS);
+        position.setMinWidth(40);
         position.setMaxWidth(Double.MAX_VALUE);
         position.getStyleClass().add("player-seek");
         volume.getStyleClass().add("player-volume");
+        volume.setMinWidth(55);
         volume.setPrefWidth(100);
-        String addLabel = LanguageManager.text("search.add");
-        addToPlaylistButton.setTooltip(new Tooltip(addLabel));
-        addToPlaylistButton.setAccessibleText(addLabel);
+        Icons.set(addToPlaylistButton, Symbol.ADD);
+        Icons.describe(addToPlaylistButton, LanguageManager.text("search.add"));
+        trackCoverPlaceholder.setText(null);
+        trackCoverPlaceholder.setGraphic(Icons.create(Symbol.MUSIC));
         for (Label label : new Label[]{time, playerStatus, volumeLabel}) {
             label.setStyle("-fx-text-fill: -music-muted;");
         }
         for (Button button : new Button[]{previous, playPause, next, stop, mode, queueButton}) {
-            button.setStyle("-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-cursor: hand;");
+            button.getStyleClass().add("player-icon-button");
         }
-        previous.setTooltip(new Tooltip(updateText("previous")));
-        next.setTooltip(new Tooltip(updateText("next")));
-        queueButton.setTooltip(new Tooltip(updateText("queue")));
+        Icons.set(previous, Symbol.PREVIOUS);
+        Icons.set(next, Symbol.NEXT);
+        Icons.set(playPause, Symbol.PLAY);
+        Icons.set(stop, Symbol.STOP);
+        Icons.set(queueButton, Symbol.QUEUE);
+        Icons.describe(previous, updateText("previous"));
+        Icons.describe(next, updateText("next"));
+        Icons.describe(stop, sk.upjs.ics.ui.UiText.text("player.stop"));
+        Icons.describe(queueButton, updateText("queue"));
         previous.setOnAction(e -> playQueued(queue.previous()));
         next.setOnAction(e -> playQueued(queue.next(false)));
         mode.setOnAction(e -> { queue.cycleMode(); updateQueueControls(); });
-        queueButton.setOnAction(e -> showQueue());
+        queueButton.setOnAction(e -> setQueueOpen(!queueOpen));
         updateQueueControls();
         renderFavorite();
         VBox bottom = new VBox(oldBottom, controls);
@@ -262,7 +283,8 @@ public class MainController {
         position.setDisable(duration <= 0);
         time.setText(formatTime(position.isValueChanging() ? position.getValue() : elapsed)
                 + " / " + formatTime(duration));
-        playPause.setText(sk.upjs.ics.ui.UiText.text(playback.isPlaying() ? "player.pause" : "player.play"));
+        Icons.set(playPause, playback.isPlaying() ? Symbol.PAUSE : Symbol.PLAY);
+        Icons.describe(playPause, sk.upjs.ics.ui.UiText.text(playback.isPlaying() ? "player.pause" : "player.play"));
         playPause.setDisable(!playback.canPause());
         boolean active = playback.hasTrack();
         stop.setDisable(!active);
@@ -304,45 +326,155 @@ public class MainController {
     private void updateQueueControls() {
         previous.setDisable(!queue.hasPrevious());
         next.setDisable(!queue.hasNext());
-        queueButton.setDisable(queue.tracks().isEmpty());
-        mode.setText(switch (queue.mode()) {
-            case OFF -> "↻";
-            case ONE -> "↻1";
-            case ALL -> "↻∞";
-            case SHUFFLE -> "⤨";
+        Icons.set(mode, switch (queue.mode()) {
+            case OFF, ALL -> Symbol.REPEAT;
+            case ONE -> Symbol.REPEAT_ONE;
+            case SHUFFLE -> Symbol.SHUFFLE;
         });
-        String description = updateText("mode." + queue.mode().name().toLowerCase(Locale.ROOT));
-        if (!description.equals(mode.getAccessibleText())) {
-            mode.setTooltip(new Tooltip(description));
-            mode.setAccessibleText(description);
+        mode.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"),
+                queue.mode() != sk.upjs.ics.player.PlaybackQueue.Mode.OFF);
+        Icons.describe(mode, updateText("mode." + queue.mode().name().toLowerCase(Locale.ROOT)));
+        if (queueOpen) refreshQueuePanel();
+    }
+
+    private void installQueuePanel(BorderPane root) {
+        Label heading = new Label(updateText("queue"));
+        heading.getStyleClass().add("queue-heading");
+        heading.setWrapText(true);
+        heading.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(heading, Priority.ALWAYS);
+        Button close = new Button();
+        Icons.set(close, Symbol.CLOSE);
+        Icons.describe(close, updateText("queue.close"));
+        close.getStyleClass().add("player-icon-button");
+        close.setOnAction(e -> setQueueOpen(false));
+        HBox header = new HBox(8, heading, close);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        Label empty = new Label(updateText("queue.empty"));
+        empty.setWrapText(true);
+        queueList.setPlaceholder(empty);
+        queueList.setMinHeight(0);
+        queueList.setFixedCellSize(52);
+        VBox.setVgrow(queueList, Priority.ALWAYS);
+        queueList.setCellFactory(view -> new ListCell<>() {
+            @Override protected void updateItem(SearchResult track, boolean emptyCell) {
+                super.updateItem(track, emptyCell);
+                setText(null);
+                setGraphic(null);
+                setAccessibleText(null);
+                if (emptyCell || track == null) return;
+                boolean current = getIndex() == queue.index();
+                Label title = new Label(Objects.toString(track.title(), ""));
+                title.getStyleClass().add("queue-track-title");
+                Label artist = new Label(Objects.toString(track.artist(), ""));
+                artist.getStyleClass().add("queue-track-artist");
+                title.setMaxWidth(Double.MAX_VALUE);
+                artist.setMaxWidth(Double.MAX_VALUE);
+                VBox info = new VBox(2, title, artist);
+                info.setMinWidth(0);
+                HBox.setHgrow(info, Priority.ALWAYS);
+                HBox row = new HBox(8, Icons.create(current ? Symbol.PLAY : Symbol.MUSIC), info);
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setMaxWidth(Double.MAX_VALUE);
+                row.getStyleClass().add("queue-track");
+                if (current) row.getStyleClass().add("queue-current");
+                setGraphic(row);
+                setAccessibleText((current ? updateText("queue.current") + ": " : "")
+                        + track.title() + " - " + track.artist());
+            }
+        });
+        queueList.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2 && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                // Ignore double-clicks on empty list space or the scrollbar.
+                Node node = e.getPickResult().getIntersectedNode();
+                while (node != null && !(node instanceof ListCell<?>)) node = node.getParent();
+                if (node instanceof ListCell<?> cell && !cell.isEmpty()) playQueueSelection();
+            }
+        });
+        queueList.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ENTER) { playQueueSelection(); e.consume(); }
+        });
+        queuePlay.setText(sk.upjs.ics.ui.UiText.text("player.play"));
+        queuePlay.setGraphic(Icons.create(Symbol.PLAY));
+        queuePlay.getStyleClass().add("queue-play");
+        queuePlay.setMaxWidth(Double.MAX_VALUE);
+        queuePlay.disableProperty().bind(queueList.getSelectionModel().selectedItemProperty().isNull());
+        queuePlay.setOnAction(e -> playQueueSelection());
+        queuePanel.getStyleClass().add("queue-panel");
+        queuePanel.getChildren().setAll(header, queueList, queuePlay);
+        queuePanel.setPrefWidth(310);
+        queuePanel.setMaxWidth(310);
+        queuePanel.setMinWidth(0);
+        queuePanel.setVisible(false);
+        queuePanel.setManaged(false);
+
+        // The overlay is a sibling of centerContent: navigation can replace its
+        // contents without removing the queue or blocking the rest of the window.
+        root.setCenter(null);
+        StackPane shell = new StackPane(centerContent, queuePanel);
+        shell.setMinSize(0, 0);
+        StackPane.setAlignment(queuePanel, Pos.CENTER_RIGHT);
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(shell.widthProperty());
+        clip.heightProperty().bind(shell.heightProperty());
+        shell.setClip(clip);
+        root.setCenter(shell);
+        root.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (queueOpen && e.getCode() == KeyCode.ESCAPE) {
+                setQueueOpen(false);
+                e.consume();
+            }
+        });
+    }
+
+    private void setQueueOpen(boolean open) {
+        if (queueOpen == open) return;
+        queueOpen = open;
+        if (queueSlide != null) queueSlide.stop();
+        if (open) {
+            refreshQueuePanel();
+            if (!queuePanel.isVisible()) {
+                queuePanel.setTranslateX(queuePanel.getPrefWidth());
+                queuePanel.setManaged(true);
+                queuePanel.setVisible(true);
+            }
+        } else {
+            queueButton.requestFocus();
+        }
+        Icons.describe(queueButton, updateText(open ? "queue.close" : "queue"));
+        queueButton.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"), open);
+        queueSlide = new TranslateTransition(Duration.millis(180), queuePanel);
+        queueSlide.setToX(open ? 0 : queuePanel.getPrefWidth());
+        queueSlide.setOnFinished(e -> {
+            if (!queueOpen) {
+                queuePanel.setVisible(false);
+                queuePanel.setManaged(false);
+            }
+        });
+        queueSlide.play();
+    }
+
+    private void refreshQueuePanel() {
+        List<SearchResult> tracks = queue.tracks();
+        boolean changed = !queueList.getItems().equals(tracks);
+        int index = queue.index();
+        if (changed) queueList.getItems().setAll(tracks);
+        if (changed || renderedQueueIndex != index) {
+            renderedQueueIndex = index;
+            queueList.refresh();
+            if (index >= 0 && index < tracks.size()) {
+                queueList.getSelectionModel().select(index);
+                queueList.scrollTo(index);
+            } else queueList.getSelectionModel().clearSelection();
         }
     }
 
-    private void showQueue() {
-        Dialog<SearchResult> dialog = new Dialog<>();
-        dialog.initOwner(centerContent.getScene().getWindow());
-        WindowFrame.style(dialog);
-        dialog.setTitle(updateText("queue"));
-        dialog.setHeaderText(updateText("queue"));
-        ListView<SearchResult> list = new ListView<>();
-        list.getItems().setAll(queue.tracks());
-        list.setCellFactory(view -> new ListCell<>() {
-            @Override protected void updateItem(SearchResult track, boolean empty) {
-                super.updateItem(track, empty);
-                setText(empty || track == null ? null : (getIndex() == queue.index() ? "▶ " : "")
-                        + track.title() + " · " + track.artist());
-            }
-        });
-        list.getSelectionModel().select(queue.index());
-        dialog.getDialogPane().setContent(list);
-        ButtonType play = new ButtonType(sk.upjs.ics.ui.UiText.text("player.play"), ButtonBar.ButtonData.OK_DONE);
-        ButtonType close = new ButtonType(LanguageManager.text("common.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
-        dialog.getDialogPane().getButtonTypes().setAll(play, close);
-        dialog.setResultConverter(button -> button == play ? list.getSelectionModel().getSelectedItem() : null);
-        dialog.showAndWait().ifPresent(track -> {
-            int selected = queue.tracks().indexOf(track);
-            if (selected >= 0) playQueued(queue.select(selected));
-        });
+    private void playQueueSelection() {
+        SearchResult selected = queueList.getSelectionModel().getSelectedItem();
+        if (selected == null) return;
+        int index = queue.tracks().indexOf(selected);
+        if (index >= 0) playQueued(queue.select(index));
     }
 
     private void refreshFavorite() {
@@ -368,10 +500,9 @@ public class MainController {
     }
 
     private void renderFavorite() {
-        favoriteButton.setText(favorite ? "♥" : "♡");
-        favoriteButton.setStyle("-fx-background-color: transparent; -fx-font-size: 30px; -fx-cursor: hand; -fx-text-fill: "
-                + (favorite ? "#e34d76" : "-music-accent-text") + ";");
-        favoriteButton.setTooltip(new Tooltip(updateText(favorite ? "favorite.remove" : "favorite.add")));
+        Icons.set(favoriteButton, favorite ? Symbol.HEART_FILLED : Symbol.HEART);
+        favoriteButton.setStyle("-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 7 12;");
+        Icons.describe(favoriteButton, updateText(favorite ? "favorite.remove" : "favorite.add"));
     }
 
     @FXML private void toggleFavorite() {
@@ -502,7 +633,9 @@ public class MainController {
         loadRecommendations();
         loadHome(collectionItems, () -> Factory.INSTANCE.getPlaylistService().getUserPlaylists(userId), playlists -> {
             collectionItems.getChildren().clear();
-            collectionItems.getChildren().add(homeButton("♥ " + updateText("favorites"), () -> openPlaylists(null, true)));
+            Button favorites = homeButton(updateText("favorites"), () -> openPlaylists(null, true));
+            favorites.setGraphic(Icons.create(Symbol.HEART));
+            collectionItems.getChildren().add(favorites);
             for (Playlist playlist : playlists) {
                 collectionItems.getChildren().add(homeButton(playlist.getName(), () -> openPlaylists(playlist)));
             }
@@ -597,6 +730,7 @@ public class MainController {
         homeLoads.values().forEach(task -> task.cancel());
         homeLoads.clear();
         if (timer != null) timer.stop();
+        if (queueSlide != null) queueSlide.stop();
         disposeCenterControllers();
         if (playback != null) playback.close();
     }
@@ -628,12 +762,12 @@ public class MainController {
             UserInfoController controller = loader.getController();
             controller.setUser(user);
             controller.setOnUserChanged(updated -> setUser(updated));
-            Stage stage = new Stage(StageStyle.UNDECORATED);
+            Stage stage = new Stage(WindowFrame.stageStyle());
             stage.setTitle(LanguageManager.text("app.account.title"));
-            stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(userAvatarButton.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
-            stage.setResizable(false);
+            stage.setResizable(WindowFrame.usesNativeFrames());
+            stage.setScene(WindowFrame.formScene(stage, view));
             stage.setOnHidden(event -> refreshHome());
             stage.show();
         } catch (IOException | RuntimeException e) { showError(LanguageManager.text("account.windowFailed"), sk.upjs.ics.ui.UiText.error(e)); }
@@ -653,11 +787,11 @@ public class MainController {
             controller.setUser(user);
             if (favorites) controller.showFavorites();
             else if (selected != null) controller.selectPlaylist(selected);
-            Stage stage = new Stage(StageStyle.UNDECORATED);
+            Stage stage = new Stage(WindowFrame.stageStyle());
             stage.setTitle(LanguageManager.text("app.playlists.title"));
-            stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(userAvatarButton.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
+            stage.setScene(WindowFrame.scene(stage, view));
             stage.setOnHidden(event -> {
                 favoriteSongId = null;
                 refreshFavorite();
@@ -770,6 +904,7 @@ public class MainController {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         WindowFrame.style(alert);
         LanguageManager.localizeAlertButtons(alert);
+        if (centerContent.getScene() != null) alert.initOwner(centerContent.getScene().getWindow());
         alert.setTitle(title);
         alert.setHeaderText(title);
         alert.setContentText(message);

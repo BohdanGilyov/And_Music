@@ -110,11 +110,11 @@ public class UserInfoController {
             Parent view = loader.load();
             ArtistManagementController controller = loader.getController();
             controller.setUser(user);
-            Stage stage = new Stage(StageStyle.UNDECORATED);
+            Stage stage = new Stage(WindowFrame.stageStyle());
             stage.setTitle(LanguageManager.text("artist.management.title"));
-            stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(usernameLabel.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
+            stage.setScene(WindowFrame.scene(stage, view));
             stage.show();
         } catch (IOException | RuntimeException e) {
             showError(LanguageManager.text("artist.management.failed"), sk.upjs.ics.ui.UiText.error(e));
@@ -141,8 +141,7 @@ public class UserInfoController {
             Parent loginView = loader.load();
             Stage infoStage = (Stage) usernameLabel.getScene().getWindow();
             Stage mainStage = (Stage) infoStage.getOwner();
-            mainStage.setScene(WindowFrame.scene(mainStage, loginView));
-            mainStage.setTitle(LanguageManager.text("app.login.title"));
+            WindowFrame.replaceScene(mainStage, loginView, LanguageManager.text("app.login.title"));
             infoStage.close();
         } catch (IOException e) {
             Alert alert = new Alert(Alert.AlertType.ERROR);

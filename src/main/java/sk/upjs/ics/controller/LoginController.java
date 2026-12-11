@@ -75,8 +75,7 @@ public class LoginController {
             controller.usernameField.setText(username);
             controller.passwordField.setText(password);
             Stage stage = (Stage) usernameField.getScene().getWindow();
-            stage.setScene(WindowFrame.scene(stage, loginView));
-            stage.setTitle(LanguageManager.text("app.login.title"));
+            WindowFrame.replaceScene(stage, loginView, LanguageManager.text("app.login.title"));
         } catch (IOException e) {
             throw new IllegalStateException("Could not reload the login screen.", e);
         }
@@ -129,8 +128,7 @@ public class LoginController {
             mainController.setUser(user);
 
             Stage stage = (Stage) usernameField.getScene().getWindow();
-            stage.setScene(WindowFrame.scene(stage, mainView));
-            stage.setTitle("&Music");
+            WindowFrame.replaceScene(stage, mainView, "&Music");
         } catch (UnsupportedOperationException e) {
             LOG.log(Level.WARNING, "Login is unavailable", e);
             errorLabel.setText(LanguageManager.text("login.error.unavailable"));
@@ -148,12 +146,12 @@ public class LoginController {
             loader.setResources(LanguageManager.getBundle());
             Parent registrationView = loader.load();
 
-            Stage registrationStage = new Stage(StageStyle.UNDECORATED);
+            Stage registrationStage = new Stage(WindowFrame.stageStyle());
             registrationStage.setTitle(LanguageManager.text("app.register.title"));
-            registrationStage.setScene(WindowFrame.scene(registrationStage, registrationView));
             registrationStage.initOwner(usernameField.getScene().getWindow());
             registrationStage.initModality(Modality.WINDOW_MODAL);
-            registrationStage.setResizable(false);
+            registrationStage.setResizable(WindowFrame.usesNativeFrames());
+            registrationStage.setScene(WindowFrame.formScene(registrationStage, registrationView));
             registrationStage.show();
         } catch (IOException e) {
             LOG.log(Level.SEVERE, "Could not open Register.fxml", e);

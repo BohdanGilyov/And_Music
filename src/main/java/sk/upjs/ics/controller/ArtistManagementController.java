@@ -266,11 +266,11 @@ public class ArtistManagementController {
             SongManagementController controller = loader.getController();
             controller.setUser(user);
 
-            Stage stage = new Stage(StageStyle.UNDECORATED);
+            Stage stage = new Stage(WindowFrame.stageStyle());
             stage.setTitle(sk.upjs.ics.ui.UiText.text("song.manage") + " - &Music");
-            stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(artistListView.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
+            stage.setScene(WindowFrame.scene(stage, view));
             stage.show();
 
         } catch (IOException | RuntimeException e) {

@@ -15,7 +15,7 @@ public class MusicApp extends Application {
         var loader = new FXMLLoader(getClass().getResource("Login.fxml"));
         loader.setResources(LanguageManager.getBundle());
         Parent rootPane = loader.load();
-        stage.initStyle(StageStyle.UNDECORATED);
+        stage.initStyle(WindowFrame.stageStyle());
         var scene = WindowFrame.scene(stage, rootPane);
         stage.setTitle(LanguageManager.text("app.login.title"));
         stage.setScene(scene);

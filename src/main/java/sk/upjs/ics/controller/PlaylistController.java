@@ -69,7 +69,8 @@ public class PlaylistController {
 
     @FXML
     private void initialize() {
-        favoritesButton.setText("♥ " + sk.upjs.ics.ui.MusicUpdateText.text("favorites"));
+        favoritesButton.setText(sk.upjs.ics.ui.MusicUpdateText.text("favorites"));
+        favoritesButton.setGraphic(sk.upjs.ics.ui.Icons.create(sk.upjs.ics.ui.Icons.Symbol.HEART));
         playlistListView.setCellFactory(list -> new ListCell<>() {
             @Override
             protected void updateItem(Playlist playlist, boolean empty) {

@@ -115,3 +115,44 @@
     -fx-alignment: center-left; -fx-cursor: hand; -fx-padding: 7 10;
 }
 .home-entry:hover { -fx-background-color: -music-accent-soft; }
+
+/* Font-independent vector controls and non-modal playback queue. */
+.music-theme .vector-icon-stroke {
+    -fx-fill: transparent;
+    -fx-stroke: -music-accent-text;
+    -fx-stroke-width: 1.8;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+.music-theme .vector-icon-fill { -fx-fill: -music-accent-text; -fx-stroke: transparent; }
+.music-theme .vector-icon-favorite { -fx-fill: #e34d76; }
+.music-theme .player-icon-button {
+    -fx-background-color: -music-accent-soft;
+    -fx-background-radius: 8;
+    -fx-padding: 5;
+    -fx-cursor: hand;
+}
+.music-theme .player-icon-button:hover { -fx-background-color: -music-border; }
+.music-theme .player-icon-button:active, .music-theme .queue-play {
+    -fx-background-color: -music-accent;
+    -fx-text-fill: -music-on-accent;
+}
+.music-theme .player-icon-button:active .vector-icon-fill,
+.music-theme .queue-play .vector-icon-fill { -fx-fill: -music-on-accent; }
+.music-theme .player-icon-button:active .vector-icon-stroke { -fx-stroke: -music-on-accent; }
+.music-theme .queue-panel {
+    -fx-padding: 16;
+    -fx-background-color: -music-surface;
+    -fx-border-color: transparent transparent transparent -music-border;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.28), 16, 0, -4, 0);
+}
+.music-theme .queue-heading { -fx-font-size: 17px; -fx-font-weight: bold; }
+.music-theme .queue-track-title { -fx-font-weight: bold; -fx-font-size: 13px; }
+.music-theme .queue-track-artist { -fx-text-fill: -music-muted; -fx-font-size: 11px; }
+.music-theme .queue-current .queue-track-title { -fx-text-fill: -music-accent-text; }
+.music-theme .list-cell:filled:selected .queue-track-title,
+.music-theme .list-cell:filled:selected .queue-track-artist { -fx-text-fill: -music-on-accent; }
+.music-theme .list-cell:filled:selected .queue-track .vector-icon-stroke { -fx-stroke: -music-on-accent; }
+.music-theme .list-cell:filled:selected .queue-track .vector-icon-fill { -fx-fill: -music-on-accent; }
+.music-theme .queue-play { -fx-background-radius: 8; -fx-padding: 8; -fx-cursor: hand; }
+.music-theme .queue-play:hover { -fx-opacity: 0.9; }

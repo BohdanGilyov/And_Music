@@ -307,7 +307,9 @@ public class SearchController {
             ButtonType cancel = new ButtonType(LanguageManager.text("common.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
             dialog.getDialogPane().getButtonTypes().addAll(addType, cancel);
             ListView<Playlist> list = new ListView<>(FXCollections.observableArrayList(playlists));
-            list.setPrefHeight(Math.min(320, playlists.size() * 42.0));
+            list.setPrefHeight(Math.min(320, Math.max(100, playlists.size() * 42.0)));
+            dialog.getDialogPane().lookupButton(addType).disableProperty()
+                    .bind(list.getSelectionModel().selectedItemProperty().isNull());
             list.setCellFactory(view -> new ListCell<>() {
                 @Override protected void updateItem(Playlist item, boolean empty) {
                     super.updateItem(item, empty);

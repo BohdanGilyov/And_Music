@@ -234,7 +234,7 @@ public class SongManagementController {
 
         chooser.getExtensionFilters().add(
                 new FileChooser.ExtensionFilter(
-                        UiText.text("song.mp3Files"), "*.mp3"));
+                        UiText.text("song.mp3Files"), "*.mp3", "*.MP3", "*.Mp3", "*.mP3"));
 
         Window window = titleField.getScene() == null
                 ? null
@@ -459,6 +459,7 @@ public class SongManagementController {
                 Alert.AlertType.CONFIRMATION);
 
         WindowFrame.style(confirmation);
+        if (titleField.getScene() != null) confirmation.initOwner(titleField.getScene().getWindow());
         LanguageManager.localizeAlertButtons(confirmation);
         confirmation.setTitle(UiText.text("song.delete"));
         confirmation.setHeaderText(
@@ -513,6 +514,7 @@ public class SongManagementController {
     private void showMessage(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.WARNING);
         WindowFrame.style(alert);
+        if (titleField.getScene() != null) alert.initOwner(titleField.getScene().getWindow());
         LanguageManager.localizeAlertButtons(alert);
         alert.setTitle(title);
         alert.setHeaderText(title);
@@ -523,6 +525,7 @@ public class SongManagementController {
     private void showError(String title, Exception exception) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         WindowFrame.style(alert);
+        if (titleField.getScene() != null) alert.initOwner(titleField.getScene().getWindow());
         LanguageManager.localizeAlertButtons(alert);
         alert.setTitle(title);
         alert.setHeaderText(title);
