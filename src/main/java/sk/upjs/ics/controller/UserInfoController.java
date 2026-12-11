@@ -1,6 +1,7 @@
 package sk.upjs.ics.controller;
 
 import sk.upjs.ics.ui.ThemeManager;
+import sk.upjs.ics.ui.WindowFrame;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -9,6 +10,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import javafx.stage.Modality;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.ui.LanguageManager;
@@ -40,6 +42,8 @@ public class UserInfoController {
     }
 
 
+    @FXML private Label userIdLabel;
+
     @FXML
     private Label usernameLabel;
 
@@ -65,6 +69,8 @@ public class UserInfoController {
 
     public void setUser(User user) {
         this.user = Objects.requireNonNull(user, "user");
+        userIdLabel.setText(user.getId() == null ? LanguageManager.text("account.notAvailable")
+                : user.getId().toString());
         usernameLabel.setText(displayValue(user.getUsername()));
         emailLabel.setText(displayValue(user.getEmail()));
         roleLabel.setText(user.getRole() == null
@@ -104,9 +110,9 @@ public class UserInfoController {
             Parent view = loader.load();
             ArtistManagementController controller = loader.getController();
             controller.setUser(user);
-            Stage stage = new Stage();
+            Stage stage = new Stage(StageStyle.UNDECORATED);
             stage.setTitle(LanguageManager.text("artist.management.title"));
-            stage.setScene(ThemeManager.createScene(view));
+            stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(usernameLabel.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
             stage.show();
@@ -117,7 +123,7 @@ public class UserInfoController {
 
     private void showError(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        ThemeManager.apply(alert.getDialogPane());
+        WindowFrame.style(alert);
         LanguageManager.localizeAlertButtons(alert);
         alert.initOwner(usernameLabel.getScene().getWindow());
         alert.setTitle(title);
@@ -135,12 +141,12 @@ public class UserInfoController {
             Parent loginView = loader.load();
             Stage infoStage = (Stage) usernameLabel.getScene().getWindow();
             Stage mainStage = (Stage) infoStage.getOwner();
-            mainStage.setScene(ThemeManager.createScene(loginView));
+            mainStage.setScene(WindowFrame.scene(mainStage, loginView));
             mainStage.setTitle(LanguageManager.text("app.login.title"));
             infoStage.close();
         } catch (IOException e) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
-            ThemeManager.apply(alert.getDialogPane());
+            WindowFrame.style(alert);
             LanguageManager.localizeAlertButtons(alert);
             alert.initOwner(usernameLabel.getScene().getWindow());
             alert.setTitle(LanguageManager.text("account.logoutFailed"));

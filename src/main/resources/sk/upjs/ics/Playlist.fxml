@@ -83,6 +83,7 @@
                 </HBox>
                 <Label style="-fx-text-fill: -music-text; -fx-font-size: 16px; -fx-font-weight: bold;"
                        text="%playlist.songs"/>
+                <Button fx:id="playButton" onAction="#handlePlaySong" text="%search.play"/>
                 <ListView fx:id="songListView" VBox.vgrow="ALWAYS"
                           style="-fx-background-color: -music-background; -fx-control-inner-background: -music-background; -fx-background-radius: 8;"/>
                 <Label fx:id="songsEmptyLabel" style="-fx-text-fill: -music-muted; -fx-font-size: 12px;"

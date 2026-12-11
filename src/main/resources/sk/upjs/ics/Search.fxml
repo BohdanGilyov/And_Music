@@ -28,7 +28,11 @@
                     <Font name="System Bold" size="26.0"/>
                 </font>
             </Label>
-            <FlowPane hgap="12.0" vgap="8.0" alignment="CENTER_LEFT">
+            <FlowPane hgap="12" alignment="CENTER_LEFT">
+                <ComboBox fx:id="categoryBox"/>
+                <Button fx:id="backButton" text="%playlist.back" onAction="#handleBack" visible="false" managed="false"/>
+            </FlowPane>
+            <FlowPane fx:id="trackFilters" hgap="12.0" vgap="8.0" alignment="CENTER_LEFT">
                 <VBox spacing="4.0">
                     <Label fx:id="genreLabel" style="-fx-text-fill: -music-muted; -fx-font-size: 12px;"/>
                     <ComboBox fx:id="genreBox" prefWidth="175.0" onAction="#handleFilterChanged"/>

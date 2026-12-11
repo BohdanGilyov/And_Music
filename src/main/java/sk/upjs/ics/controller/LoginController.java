@@ -1,6 +1,7 @@
 package sk.upjs.ics.controller;
 
 import sk.upjs.ics.ui.ThemeManager;
+import sk.upjs.ics.ui.WindowFrame;
 
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -13,6 +14,7 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.ui.LanguageManager;
@@ -73,7 +75,7 @@ public class LoginController {
             controller.usernameField.setText(username);
             controller.passwordField.setText(password);
             Stage stage = (Stage) usernameField.getScene().getWindow();
-            stage.setScene(ThemeManager.createScene(loginView));
+            stage.setScene(WindowFrame.scene(stage, loginView));
             stage.setTitle(LanguageManager.text("app.login.title"));
         } catch (IOException e) {
             throw new IllegalStateException("Could not reload the login screen.", e);
@@ -127,7 +129,7 @@ public class LoginController {
             mainController.setUser(user);
 
             Stage stage = (Stage) usernameField.getScene().getWindow();
-            stage.setScene(ThemeManager.createScene(mainView));
+            stage.setScene(WindowFrame.scene(stage, mainView));
             stage.setTitle("&Music");
         } catch (UnsupportedOperationException e) {
             LOG.log(Level.WARNING, "Login is unavailable", e);
@@ -146,9 +148,9 @@ public class LoginController {
             loader.setResources(LanguageManager.getBundle());
             Parent registrationView = loader.load();
 
-            Stage registrationStage = new Stage();
+            Stage registrationStage = new Stage(StageStyle.UNDECORATED);
             registrationStage.setTitle(LanguageManager.text("app.register.title"));
-            registrationStage.setScene(ThemeManager.createScene(registrationView));
+            registrationStage.setScene(WindowFrame.scene(registrationStage, registrationView));
             registrationStage.initOwner(usernameField.getScene().getWindow());
             registrationStage.initModality(Modality.WINDOW_MODAL);
             registrationStage.setResizable(false);

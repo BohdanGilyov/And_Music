@@ -17,6 +17,7 @@ public interface ArtistDAO {
 
     void update(Artist artist);
 
+    boolean lockManagedArtist(long userId, long artistId);
     void delete(long id);
 
     List<Artist> findByUserId(long userId);

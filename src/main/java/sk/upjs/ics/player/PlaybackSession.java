@@ -1,6 +1,7 @@
 package sk.upjs.ics.player;
 
 import javafx.application.Platform;
+import javafx.scene.image.Image;
 import javafx.scene.media.MediaPlayer;
 import sk.upjs.ics.model.SearchResult;
 import sk.upjs.ics.service.PlaybackService;
@@ -23,6 +24,7 @@ public final class PlaybackSession implements AutoCloseable {
         return thread;
     });
     private final Consumer<String> status;
+    private final Runnable historyChanged;
     private Session current;
     private long request;
     private boolean loading;
@@ -41,6 +43,11 @@ public final class PlaybackSession implements AutoCloseable {
     }
 
     public PlaybackSession(PlaybackService service, Consumer<String> status) {
+        this(service, status, () -> {});
+    }
+
+    public PlaybackSession(PlaybackService service, Consumer<String> status, Runnable historyChanged) {
+        this.historyChanged = historyChanged;
         this.service = service;
         this.status = status;
         player.setErrorHandler(error -> {
@@ -95,7 +102,10 @@ public final class PlaybackSession implements AutoCloseable {
         session.started = true;
         session.lastSavedAt = System.nanoTime();
         worker.execute(() -> {
-            try { session.historyId = service.start(session.userId, session.track); }
+            try {
+                session.historyId = service.start(session.userId, session.track);
+                Platform.runLater(() -> { if (!closed) historyChanged.run(); });
+            }
             catch (RuntimeException error) { reportHistoryError(session, error); }
         });
     }
@@ -164,6 +174,7 @@ public final class PlaybackSession implements AutoCloseable {
     public boolean isPlaying() { return player.isPlaying(); }
     public boolean canPause() { return player.hasTrack() && (player.getStatus() == MediaPlayer.Status.PLAYING
             || player.getStatus() == MediaPlayer.Status.PAUSED); }
+    public Image embeddedCover() { return player.embeddedCover(); }
     public boolean hasTrack() { return loading || player.hasTrack(); }
 
     @Override public void close() {

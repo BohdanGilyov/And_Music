@@ -3,6 +3,17 @@ package sk.upjs.ics.controller;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.beans.value.ChangeListener;
+import javafx.concurrent.Task;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import sk.upjs.ics.model.Playlist;
+import sk.upjs.ics.model.Song;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -20,6 +31,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import javafx.util.Duration;
@@ -29,6 +41,7 @@ import sk.upjs.ics.model.User;
 import sk.upjs.ics.player.PlaybackSession;
 import sk.upjs.ics.ui.LanguageManager;
 import sk.upjs.ics.ui.ThemeManager;
+import sk.upjs.ics.ui.WindowFrame;
 
 import java.io.IOException;
 import java.util.Locale;
@@ -53,6 +66,10 @@ public class MainController {
     @FXML private Label currentTrackTitleLabel;
     @FXML private Label currentTrackArtistLabel;
 
+    @FXML private VBox collectionItems, libraryItems, discoverItems, recentItems;
+    @FXML private ImageView trackCover;
+    private final Map<VBox, Task<?>> homeLoads = new HashMap<>();
+
     private User user;
     private SearchController searchController;
     private DiscoverController discoverController;
@@ -64,6 +81,7 @@ public class MainController {
     private final Slider volume = new Slider(0, 100, 50);
     private final Label time = new Label("0:00 / 0:00");
     private final Label playerStatus = new Label("Ready");
+    private boolean showingTrack;
     private boolean updatingPosition;
     private boolean updatingLanguage;
     private boolean disposed;
@@ -78,7 +96,7 @@ public class MainController {
     @FXML private void initialize() {
         ThemeManager.bindToggle(themeButton);
         initializeLanguageBox();
-        playback = new PlaybackSession(Factory.INSTANCE.getPlaybackService(), playerStatus::setText);
+        playback = new PlaybackSession(Factory.INSTANCE.getPlaybackService(), playerStatus::setText, this::loadRecent);
         installPlayerControls();
         timer = new Timeline(new KeyFrame(Duration.millis(250), event -> refreshPlayer()));
         timer.setCycleCount(Timeline.INDEFINITE);
@@ -133,7 +151,7 @@ public class MainController {
             replacement = loader.getController();
             replacement.setUser(user);
             replacement.volume.setValue(volume.getValue());
-            nextScene = ThemeManager.createScene(view);
+            nextScene = WindowFrame.scene(stage, view);
         } catch (IOException | RuntimeException e) {
             if (replacement != null) replacement.dispose();
             LOG.log(Level.WARNING, "Could not reload the main screen for the selected language", e);
@@ -216,7 +234,17 @@ public class MainController {
                 + " / " + formatTime(duration));
         playPause.setText(playback.isPlaying() ? "Pause" : "Play");
         playPause.setDisable(!playback.canPause());
-        stop.setDisable(!playback.hasTrack());
+        boolean active = playback.hasTrack();
+        stop.setDisable(!active);
+        if (!active && showingTrack) {
+            trackCover.setImage(null);
+            currentTrackTitleLabel.setText(LanguageManager.text("player.empty"));
+            currentTrackArtistLabel.setText(LanguageManager.text("player.choose"));
+            showingTrack = false;
+        } else if (active && (trackCover.getImage() == null || trackCover.getImage().isError())) {
+            Image embedded = playback.embeddedCover();
+            if (embedded != null) trackCover.setImage(embedded);
+        }
     }
 
     private String formatTime(double seconds) {
@@ -226,10 +254,118 @@ public class MainController {
 
     private void playTrack(SearchResult result) {
         if (disposed || user == null || user.getId() == null) return;
+        showingTrack = true;
         currentTrackTitleLabel.setText(result.title());
         currentTrackArtistLabel.setText(result.artist());
+        showCover(result.coverUrl());
         playback.play(user.getId(), result);
         refreshPlayer();
+    }
+
+    private void showCover(String source) {
+        trackCover.setImage(null);
+        if (source == null || source.isBlank()) return;
+        try {
+            String url = source.trim();
+            if (!url.matches("(?i)^(https?|file):.*")) url = Path.of(url).toUri().toString();
+            trackCover.setImage(new Image(url, 108, 108, true, true, true));
+        } catch (IllegalArgumentException ex) {
+            LOG.log(Level.FINE, "Invalid cover image", ex);
+        }
+    }
+
+    private record LibraryItems(List<Playlist> playlists, List<SearchResult> favorites) {}
+
+    private void refreshHome() {
+        if (disposed || user == null || user.getId() == null) return;
+        long userId = user.getId();
+        loadHome(libraryItems, () -> new LibraryItems(
+                Factory.INSTANCE.getPlaylistService().getUserPlaylists(userId),
+                describe(Factory.INSTANCE.getFavoriteSongService().getFavorites(userId))), items -> {
+            collectionItems.getChildren().clear();
+            libraryItems.getChildren().clear();
+            for (Playlist playlist : items.playlists()) {
+                for (VBox box : List.of(collectionItems, libraryItems)) {
+                    box.getChildren().add(homeButton(playlist.getName(), () -> openPlaylists(playlist)));
+                }
+            }
+            if (items.playlists().isEmpty()) homeMessage(collectionItems, "main.playlists.empty");
+            for (SearchResult song : items.favorites()) libraryItems.getChildren().add(trackButton(song));
+            if (libraryItems.getChildren().isEmpty()) homeMessage(libraryItems, "main.library.description");
+        });
+        loadHome(discoverItems, () -> {
+            List<Song> songs = Factory.INSTANCE.getDiscoverService().getDailySongs(userId, 5);
+            if (!songs.isEmpty()) return describe(songs);
+            List<Song> catalog = Factory.INSTANCE.getSongService().getPublicSongs();
+            if (!catalog.isEmpty()) return describe(catalog.stream().limit(5).toList());
+            try {
+                return Factory.INSTANCE.getJamendoDAO().search("").stream()
+                        .limit(5).map(SearchResult::remote).toList();
+            } catch (IllegalStateException unavailable) {
+                return List.<SearchResult>of();
+            }
+        }, tracks -> showTracks(discoverItems, tracks, "home.noDiscover"));
+        loadRecent();
+    }
+
+    private void loadRecent() {
+        if (disposed || user == null || user.getId() == null) return;
+        long userId = user.getId();
+        loadHome(recentItems, () -> describe(Factory.INSTANCE.getPlaybackHistoryService().recentSongs(userId, 5)),
+                tracks -> showTracks(recentItems, tracks, "home.noHistory"));
+    }
+
+    private List<SearchResult> describe(List<Song> songs) {
+        return songs.stream().map(Factory.INSTANCE.getSearchService()::describe).toList();
+    }
+
+    private <T> void loadHome(VBox section, Callable<T> query, Consumer<T> render) {
+        Task<T> task = new Task<>() {
+            @Override protected T call() throws Exception { return query.call(); }
+        };
+        Task<?> previous = homeLoads.put(section, task);
+        if (previous != null) previous.cancel();
+        if (section.getChildren().isEmpty()) homeMessage(section, "home.loading");
+        task.setOnSucceeded(e -> {
+            if (homeLoads.remove(section, task)) render.accept(task.getValue());
+        });
+        task.setOnFailed(e -> {
+            if (!homeLoads.remove(section, task)) return;
+            LOG.log(Level.WARNING, "Could not load home section", task.getException());
+            homeMessage(section, "home.failed");
+            if (section == libraryItems) homeMessage(collectionItems, "home.failed");
+        });
+        Thread thread = new Thread(task, "home-content");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void homeMessage(VBox box, String key) {
+        Label message = new Label(LanguageManager.text(key));
+        message.setWrapText(true);
+        box.getChildren().setAll(message);
+    }
+
+    private Button homeButton(String title, Runnable action) {
+        Button button = new Button(title);
+        button.getStyleClass().add("home-entry");
+        button.setMinWidth(0);
+        button.setMaxWidth(Double.MAX_VALUE);
+        button.setTooltip(new Tooltip(title));
+        button.setOnAction(e -> action.run());
+        return button;
+    }
+
+    private Button trackButton(SearchResult track) {
+        Button button = homeButton(track.title() + " · " + track.artist(), () -> playTrack(track));
+        button.setDisable(!track.playable());
+        return button;
+    }
+
+    private void showTracks(VBox box, List<SearchResult> tracks, String emptyKey) {
+        box.getChildren().clear();
+        for (SearchResult track : tracks) box.getChildren().add(trackButton(track));
+        if (tracks.isEmpty()) homeMessage(box, emptyKey);
     }
 
     public void dispose() {
@@ -237,6 +373,8 @@ public class MainController {
         disposed = true;
         if (watchedScene != null) watchedScene.windowProperty().removeListener(windowListener);
         if (watchedWindow != null) watchedWindow.removeEventHandler(WindowEvent.WINDOW_HIDDEN, hiddenHandler);
+        homeLoads.values().forEach(task -> task.cancel());
+        homeLoads.clear();
         if (timer != null) timer.stop();
         disposeCenterControllers();
         if (playback != null) playback.close();
@@ -251,6 +389,7 @@ public class MainController {
         roleLabel.setText(LanguageManager.text(user.getRole() == null ? "role.unknown" :
                 "role." + user.getRole().name().toLowerCase(Locale.ROOT)));
         userAvatarButton.setText(getAvatarInitials(username));
+        refreshHome();
     }
     public User getUser() { return user; }
     private String getAvatarInitials(String username) {
@@ -268,28 +407,34 @@ public class MainController {
             UserInfoController controller = loader.getController();
             controller.setUser(user);
             controller.setOnUserChanged(updated -> setUser(updated));
-            Stage stage = new Stage();
+            Stage stage = new Stage(StageStyle.UNDECORATED);
             stage.setTitle(LanguageManager.text("app.account.title"));
-            stage.setScene(ThemeManager.createScene(view));
+            stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(userAvatarButton.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
             stage.setResizable(false);
+            stage.setOnHidden(event -> refreshHome());
             stage.show();
         } catch (IOException | RuntimeException e) { showError(LanguageManager.text("account.windowFailed"), e.getMessage()); }
     }
 
-    @FXML private void handleOpenPlaylists() {
+    @FXML private void handleOpenPlaylists() { openPlaylists(null); }
+
+    private void openPlaylists(Playlist selected) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Playlist.fxml"));
             loader.setResources(LanguageManager.getBundle());
             Parent view = loader.load();
             PlaylistController controller = loader.getController();
+            controller.setOnPlay(this::playTrack);
             controller.setUser(user);
-            Stage stage = new Stage();
+            if (selected != null) controller.selectPlaylist(selected);
+            Stage stage = new Stage(StageStyle.UNDECORATED);
             stage.setTitle(LanguageManager.text("app.playlists.title"));
-            stage.setScene(ThemeManager.createScene(view));
+            stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(userAvatarButton.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
+            stage.setOnHidden(event -> refreshHome());
             stage.show();
         } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.playlistsUnavailable"), e.getMessage()); }
     }
@@ -341,6 +486,7 @@ public class MainController {
             centerContent.getChildren().setAll(homeContent);
         }
         updateNavigation(true, false);
+        refreshHome();
     }
 
     private void disposeCenterControllers() {
@@ -364,7 +510,7 @@ public class MainController {
 
     private void showError(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        ThemeManager.apply(alert.getDialogPane());
+        WindowFrame.style(alert);
         LanguageManager.localizeAlertButtons(alert);
         alert.setTitle(title);
         alert.setHeaderText(title);

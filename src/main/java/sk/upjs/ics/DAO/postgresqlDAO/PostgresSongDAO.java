@@ -46,6 +46,11 @@ public class PostgresSongDAO implements SongDAO {
                 """, PostgresSongDAO::mapSong, artistName);
     }
     @Override
+    public List<Song> findPublicByAlbumId(long albumId) {
+        return jdbcTemplate.query("SELECT * FROM songs WHERE album_id = ? AND is_public ORDER BY title, id",
+                PostgresSongDAO::mapSong, albumId);
+    }
+    @Override
     public List<Song> findByAlbum(String albumTitle) {
         return jdbcTemplate.query("""
                 SELECT s.* FROM songs s JOIN albums x ON x.id = s.album_id

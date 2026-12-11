@@ -9,6 +9,7 @@ public interface SongDAO {
     Song findByJamendoId(long jamendoId);
     List<Song> findAllPublic();
     List<Song> findByArtist(String artistName);
+    List<Song> findPublicByAlbumId(long albumId);
     List<Song> findByAlbum(String albumTitle);
     List<Song> findByGenre(String genreName);
     List<Song> findByMood(String moodName);

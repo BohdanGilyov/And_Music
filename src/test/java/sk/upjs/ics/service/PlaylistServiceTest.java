@@ -16,6 +16,8 @@ class PlaylistServiceTest extends ServiceTestBase {
         assertThrows(IllegalArgumentException.class, () -> service.updatePlaylist(other.getId(), playlist.getId(), "No", true));
         service.updatePlaylist(owner.getId(), playlist.getId(), playlist.getName(), true);
         assertTrue(service.getPlaylistSongs(other.getId(), playlist.getId()).isEmpty());
+        assertEquals(1, service.searchOtherPublicPlaylists(other.getId(), playlist.getName()).size());
+        assertTrue(service.searchOtherPublicPlaylists(owner.getId(), playlist.getName()).isEmpty());
         assertTrue(service.searchPlaylists(playlist.getName()).stream().anyMatch(p -> p.getId().equals(playlist.getId())));
     }
     @Test

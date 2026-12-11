@@ -96,6 +96,6 @@ public class SearchService {
         Artist artist = artists.findById(song.getArtistId());
         Album album = song.getAlbumId() == null ? null : albums.findById(song.getAlbumId());
         return SearchResult.local(song, artist == null ? "Unknown artist" : artist.getName(),
-                album == null ? null : album.getTitle());
+                album == null ? null : album.getTitle(), album == null ? null : album.getCoverUrl());
     }
 }

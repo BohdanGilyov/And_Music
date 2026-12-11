@@ -4,7 +4,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import sk.upjs.ics.DAO.JamendoDAO;
+import sk.upjs.ics.model.AlbumMatch;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class JamendoClientTest {
     private HttpServer server;
-    private JamendoDAO dao;
+    private JamendoClient dao;
     private final AtomicReference<String> requestQuery = new AtomicReference<>();
 
     @BeforeEach
@@ -33,7 +33,12 @@ class JamendoClientTest {
     }
 
     private void respond(int status, String body) {
-        server.createContext("/tracks/", exchange -> {
+        addResponse("/tracks/", status, body);
+        server.start();
+    }
+
+    private void addResponse(String path, int status, String body) {
+        server.createContext(path, exchange -> {
             requestQuery.set(exchange.getRequestURI().getRawQuery());
             byte[] data = body.getBytes(StandardCharsets.UTF_8);
             try (exchange) {
@@ -42,7 +47,21 @@ class JamendoClientTest {
                 exchange.getResponseBody().write(data);
             }
         });
-        server.start();
+    }
+
+    @Test
+    void searchesAlbumNamesAndOpensTracksById() throws Exception {
+        addResponse("/albums/", 200, """
+                {"headers":{"code":0},"results":[{"id":"52","name":"My LP","artist_name":"Band"}]}
+                """);
+        respond(200, """
+                {"headers":{"code":0},"results":[{"id":"7","album_id":"52","name":"Opening"}]}
+                """);
+        AlbumMatch album = dao.searchAlbums("my lp").getFirst();
+        assertEquals("Band", album.artist());
+        assertTrue(requestQuery.get().contains("namesearch=my+lp"));
+        assertEquals("Opening", dao.albumTracks(album.jamendoId()).getFirst().name());
+        assertTrue(requestQuery.get().contains("album_id=52"));
     }
 
     @Test

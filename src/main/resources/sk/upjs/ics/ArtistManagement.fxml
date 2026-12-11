@@ -13,6 +13,7 @@
 
     <!-- LEFT: Artist management -->
     <left>
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="276">
         <VBox spacing="14.0"
               prefWidth="260.0"
               minWidth="260.0"
@@ -92,6 +93,9 @@
                            -fx-background-radius: 8px;
                            -fx-cursor: hand;"/>
 
+            <Button fx:id="deleteArtistButton" text="%artist.delete" onAction="#handleDeleteArtist"
+                    maxWidth="Infinity" style="-fx-background-color: -music-danger-bg; -fx-text-fill: -music-danger;"/>
+
             <Button fx:id="cancelEditArtistButton"
                     onAction="#handleCancelEditArtist"
                     text="%common.cancel"
@@ -105,6 +109,7 @@
                            -fx-cursor: hand;"/>
 
         </VBox>
+        </ScrollPane>
     </left>
 
     <!-- RIGHT: Albums and managers -->

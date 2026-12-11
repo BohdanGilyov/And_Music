@@ -19,6 +19,10 @@ public class PlaybackHistoryService {
         userService.requireActiveUser(userId);
         return historyDAO.findByUserId(userId);
     }
+    public List<Song> recentSongs(long userId, int limit) {
+        userService.requireActiveUser(userId);
+        return historyDAO.recentSongs(userId, limit);
+    }
     public void updateProgress(long userId, long historyId, int seconds, boolean completed) {
         PlaybackHistory entry = requireOwnedEntry(userId, historyId);
         Song song = songService.getSongById(userId, entry.getSongId());

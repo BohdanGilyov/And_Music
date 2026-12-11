@@ -4,6 +4,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import sk.upjs.ics.DatabaseConnection;
 import sk.upjs.ics.DAO.PlaybackHistoryDAO;
 import sk.upjs.ics.model.PlaybackHistory;
+import sk.upjs.ics.model.Song;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -25,6 +26,20 @@ public class PostgresPlaybackHistoryDAO implements PlaybackHistoryDAO {
     @Override
     public List<PlaybackHistory> findByUserId(long userId) {
         return jdbcTemplate.query("SELECT * FROM playback_history WHERE user_id = ? ORDER BY played_at DESC, id DESC", this::mapPlaybackHistory, userId);
+    }
+
+    @Override
+    public List<Song> recentSongs(long userId, int limit) {
+        return jdbcTemplate.query("""
+                SELECT s.* FROM songs s
+                JOIN (SELECT DISTINCT ON (song_id) song_id, played_at, id
+                      FROM playback_history WHERE user_id = ?
+                      ORDER BY song_id, played_at DESC, id DESC) h ON h.song_id = s.id
+                WHERE s.is_public OR EXISTS (
+                    SELECT 1 FROM user_artists ua JOIN users u ON u.id = ua.user_id
+                    WHERE ua.artist_id = s.artist_id AND u.id = ? AND u.role <> 'LISTENER')
+                ORDER BY h.played_at DESC, h.id DESC LIMIT ?
+                """, PostgresSongDAO::mapSong, userId, userId, limit);
     }
 
     @Override

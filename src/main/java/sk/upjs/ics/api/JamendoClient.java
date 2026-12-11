@@ -2,6 +2,7 @@ package sk.upjs.ics.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import sk.upjs.ics.model.AlbumMatch;
 import sk.upjs.ics.DAO.JamendoDAO;
 
 import java.io.IOException;
@@ -43,9 +44,7 @@ public class JamendoClient implements JamendoDAO {
 
     @Override
     public List<JamendoTrack> search(String query, List<String> tags) throws IOException, InterruptedException {
-        String url = endpoint.toString()
-                + "?client_id=" + URLEncoder.encode(clientId, StandardCharsets.UTF_8)
-                + "&format=json&limit=20&audioformat=mp32";
+        String url = url(endpoint, 20) + "&audioformat=mp32";
         if (query != null && !query.isBlank()) {
             url += "&search=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
         }
@@ -55,6 +54,38 @@ public class JamendoClient implements JamendoDAO {
                     .map(tag -> URLEncoder.encode(tag, StandardCharsets.UTF_8)).toList());
         }
 
+        return tracks(request(url));
+    }
+
+    private String url(URI resource, int limit) {
+        return resource + "?client_id=" + URLEncoder.encode(clientId, StandardCharsets.UTF_8)
+                + "&format=json&limit=" + limit;
+    }
+
+    public List<AlbumMatch> searchAlbums(String title) throws IOException, InterruptedException {
+        String url = url(endpoint.resolve("../albums/"), 20)
+                + "&namesearch=" + URLEncoder.encode(title, StandardCharsets.UTF_8);
+        List<AlbumMatch> albums = new ArrayList<>();
+        for (JsonNode node : request(url)) {
+            long id = node.path("id").asLong();
+            if (id > 0) albums.add(new AlbumMatch(null, id, node.path("name").asText(),
+                    node.path("artist_name").asText()));
+        }
+        return albums;
+    }
+
+    public List<JamendoTrack> albumTracks(long albumId) throws IOException, InterruptedException {
+        String url = url(endpoint, 200) + "&album_id=" + albumId + "&order=id&audioformat=mp32";
+        List<JamendoTrack> album = new ArrayList<>();
+        List<JamendoTrack> page;
+        do {
+            page = tracks(request(url + "&offset=" + album.size()));
+            album.addAll(page);
+        } while (page.size() == 200);
+        return album;
+    }
+
+    private JsonNode request(String url) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build();
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -75,6 +106,10 @@ public class JamendoClient implements JamendoDAO {
             throw new IOException("Invalid Jamendo response");
         }
 
+        return results;
+    }
+
+    private List<JamendoTrack> tracks(JsonNode results) throws IOException {
         List<JamendoTrack> tracks = new ArrayList<>();
         for (JsonNode node : results) {
             String albumIdValue = node.path("album_id").asText("");

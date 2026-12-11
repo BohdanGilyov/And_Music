@@ -8,7 +8,7 @@ import javafx.stage.Window;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.*;
 import sk.upjs.ics.service.*;
-import sk.upjs.ics.ui.ThemeManager;
+import sk.upjs.ics.ui.WindowFrame;
 
 import java.io.File;
 import java.io.IOException;
@@ -456,7 +456,7 @@ public class SongManagementController {
         Alert confirmation = new Alert(
                 Alert.AlertType.CONFIRMATION);
 
-        ThemeManager.apply(confirmation.getDialogPane());
+        WindowFrame.style(confirmation);
         confirmation.setTitle("Delete song");
         confirmation.setHeaderText(
                 "Delete \"" + editingSong.getTitle() + "\"?");
@@ -509,7 +509,7 @@ public class SongManagementController {
 
     private void showMessage(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.WARNING);
-        ThemeManager.apply(alert.getDialogPane());
+        WindowFrame.style(alert);
         alert.setTitle(title);
         alert.setHeaderText(title);
         alert.setContentText(message);
@@ -518,7 +518,7 @@ public class SongManagementController {
 
     private void showError(String title, Exception exception) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        ThemeManager.apply(alert.getDialogPane());
+        WindowFrame.style(alert);
         alert.setTitle(title);
         alert.setHeaderText(title);
         alert.setContentText(

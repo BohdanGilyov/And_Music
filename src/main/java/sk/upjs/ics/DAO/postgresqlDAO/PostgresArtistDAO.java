@@ -54,6 +54,17 @@ public class PostgresArtistDAO implements ArtistDAO {
     }
 
     @Override
+    public boolean lockManagedArtist(long userId, long artistId) {
+        return !jdbcTemplate.queryForList("""
+                SELECT a.id FROM artists a
+                JOIN user_artists ua ON ua.artist_id = a.id
+                JOIN users u ON u.id = ua.user_id
+                WHERE a.id = ? AND u.id = ? AND u.active AND u.role <> 'LISTENER'
+                FOR UPDATE OF a, ua, u
+                """, Long.class, artistId, userId).isEmpty();
+    }
+
+    @Override
     public void delete(long id) {
         jdbcTemplate.update("DELETE FROM artists WHERE id = ?", id);
     }

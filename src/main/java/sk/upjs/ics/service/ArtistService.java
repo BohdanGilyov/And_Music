@@ -54,6 +54,21 @@ public class ArtistService {
         artistDAO.update(artist);
         return artist;
     }
+    public void deleteArtist(long userId, long artistId) {
+        TransactionTemplate transaction = new TransactionTemplate(
+                new DataSourceTransactionManager(DatabaseConnection.getDataSource()));
+        transaction.executeWithoutResult(status -> {
+            if (!artistDAO.lockManagedArtist(userId, artistId)) {
+                throw new IllegalArgumentException("Artist is not managed by this user.");
+            }
+            SongService songs = Factory.INSTANCE.getSongService();
+            for (var song : songs.getManagedSongs(userId, artistId)) {
+                songs.deleteSong(userId, song.getId());
+            }
+            artistDAO.delete(artistId);
+        });
+    }
+
     public void addManager(long userId, long artistId, long newManagerId) {
         requireManagedArtist(userId, artistId);
         requireMusician(newManagerId);

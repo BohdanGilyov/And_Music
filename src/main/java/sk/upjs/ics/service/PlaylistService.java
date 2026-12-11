@@ -19,6 +19,11 @@ public class PlaylistService {
     public List<Playlist> searchPlaylists(String name) {
         return name == null || name.isBlank() ? List.of() : playlistDAO.findByName(name.trim());
     }
+    public List<Playlist> searchOtherPublicPlaylists(long userId, String name) {
+        userService.requireActiveUser(userId);
+        return searchPlaylists(name).stream()
+                .filter(p -> p.isPublic() && p.getUserId() != userId).toList();
+    }
     public List<Song> getPlaylistSongs(long userId, long playlistId) {
         userService.requireActiveUser(userId);
         Playlist playlist = playlistDAO.findById(playlistId);

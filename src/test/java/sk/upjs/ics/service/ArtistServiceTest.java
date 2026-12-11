@@ -32,4 +32,20 @@ class ArtistServiceTest extends ServiceTestBase {
         assertFalse(service.managesArtist(manager.getId(), second.getId()));
         assertEquals(1, service.getManagedArtists(manager.getId()).size());
     }
+
+    @Test
+    void deleteRequiresManagementAndRemovesTheCatalog() {
+        var owner = newMusician();
+        var other = newMusician();
+        var artist = newArtist(owner);
+        var song = newSong(owner, artist, true);
+        var album = factory.getAlbumService().createAlbum(owner.getId(), artist.getId(), "Album", null, null);
+        var service = factory.getArtistService();
+        assertThrows(IllegalArgumentException.class, () -> service.deleteArtist(other.getId(), artist.getId()));
+        assertNotNull(factory.getSongDAO().findById(song.getId()));
+        service.deleteArtist(owner.getId(), artist.getId());
+        assertNull(service.getArtistById(artist.getId()));
+        assertNull(factory.getAlbumDAO().findById(album.getId()));
+        assertNull(factory.getSongDAO().findById(song.getId()));
+    }
 }

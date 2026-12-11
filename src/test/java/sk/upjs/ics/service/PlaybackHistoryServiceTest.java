@@ -22,4 +22,21 @@ class PlaybackHistoryServiceTest extends ServiceTestBase {
         service.clearHistory(listener.getId());
         assertTrue(service.getHistory(listener.getId()).isEmpty());
     }
+
+    @Test
+    void recentTracksAreDistinctOrderedAndVisible() {
+        var owner = newMusician();
+        var listener = newUser();
+        var artist = newArtist(owner);
+        var first = newSong(owner, artist, true);
+        var second = newSong(owner, artist, true);
+        var hidden = newSong(owner, artist, true);
+        var history = factory.getPlaybackHistoryService();
+        for (Song song : java.util.List.of(first, second, first, hidden))
+            history.startPlayback(listener.getId(), song.getId());
+        factory.getSongService().updateSong(owner.getId(), hidden.getId(), hidden.getTitle(), null, null, null, false);
+        assertEquals(java.util.List.of(first.getId(), second.getId()),
+                history.recentSongs(listener.getId(), 5).stream().map(Song::getId).toList());
+        assertTrue(history.recentSongs(owner.getId(), 5).isEmpty());
+    }
 }

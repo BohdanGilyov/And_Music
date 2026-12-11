@@ -1,6 +1,6 @@
 package sk.upjs.ics.controller;
 
-import sk.upjs.ics.ui.ThemeManager;
+import sk.upjs.ics.ui.WindowFrame;
 
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -21,6 +21,9 @@ import sk.upjs.ics.model.User;
 import sk.upjs.ics.service.PlaylistService;
 import sk.upjs.ics.ui.LanguageManager;
 
+import javafx.scene.input.MouseButton;
+import sk.upjs.ics.model.SearchResult;
+import java.util.function.Consumer;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -53,6 +56,8 @@ public class PlaylistController {
     @FXML
     private Label songsEmptyLabel;
 
+    @FXML private Button playButton;
+    private Consumer<SearchResult> onPlay;
     private User user;
     private final PlaylistService playlistService = Factory.INSTANCE.getPlaylistService();
 
@@ -68,7 +73,14 @@ public class PlaylistController {
                         ? "  •  " + LanguageManager.text("search.public") : ""));
             }
         });
+        playButton.disableProperty().bind(songListView.getSelectionModel().selectedItemProperty().isNull());
         songListView.setCellFactory(list -> new ListCell<>() {
+            {
+                setOnMouseClicked(e -> {
+                    if (!isEmpty() && e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2)
+                        playSong(getItem());
+                });
+            }
             @Override
             protected void updateItem(Song song, boolean empty) {
                 super.updateItem(song, empty);
@@ -85,6 +97,27 @@ public class PlaylistController {
         playlistListView.getSelectionModel().selectedItemProperty()
                 .addListener((observable, oldPlaylist, selectedPlaylist) ->
                         showPlaylist(selectedPlaylist));
+    }
+
+    public void setOnPlay(Consumer<SearchResult> onPlay) {
+        this.onPlay = Objects.requireNonNull(onPlay);
+    }
+
+    @FXML private void handlePlaySong() {
+        playSong(songListView.getSelectionModel().getSelectedItem());
+    }
+
+    private void playSong(Song song) {
+        if (song == null || onPlay == null) return;
+        try {
+            SearchResult track = Factory.INSTANCE.getSearchService().describe(song);
+            if (!track.playable()) {
+                statusLabel.setText(LanguageManager.text("player.failed.detail"));
+                return;
+            }
+            onPlay.accept(track);
+            handleClose();
+        } catch (RuntimeException e) { showOperationError(e); }
     }
 
     public void setUser(User user) {
@@ -141,7 +174,7 @@ public class PlaylistController {
         }
 
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
-        ThemeManager.apply(confirmation.getDialogPane());
+        WindowFrame.style(confirmation);
         LanguageManager.localizeAlertButtons(confirmation);
         confirmation.initOwner(playlistListView.getScene().getWindow());
         confirmation.setTitle(LanguageManager.text("playlist.deleteTitle"));
@@ -235,7 +268,7 @@ public class PlaylistController {
         return true;
     }
 
-    private void selectPlaylist(Playlist playlist) {
+    public void selectPlaylist(Playlist playlist) {
         for (Playlist item : playlistListView.getItems()) {
             if (Objects.equals(item.getId(), playlist.getId())) {
                 playlistListView.getSelectionModel().select(item);

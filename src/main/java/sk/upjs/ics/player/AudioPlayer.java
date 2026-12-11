@@ -1,6 +1,7 @@
 package sk.upjs.ics.player;
 
 import javafx.application.Platform;
+import javafx.scene.image.Image;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaException;
 import javafx.scene.media.MediaPlayer;
@@ -50,6 +51,12 @@ public final class AudioPlayer implements AutoCloseable {
     public void pause() { requireFxThread(); if (currentPlayer != null) currentPlayer.pause(); }
     public void resume() { requireFxThread(); if (currentPlayer != null) currentPlayer.play(); }
     public void stop() { requireFxThread(); disposeCurrentPlayer(); }
+    public Image embeddedCover() {
+        requireFxThread();
+        if (currentPlayer == null) return null;
+        Object cover = currentPlayer.getMedia().getMetadata().get("image");
+        return cover instanceof Image image ? image : null;
+    }
     public boolean hasTrack() { requireFxThread(); return currentPlayer != null; }
     public MediaPlayer.Status getStatus() {
         requireFxThread();

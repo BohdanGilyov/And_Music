@@ -1,6 +1,6 @@
 package sk.upjs.ics.controller;
 
-import sk.upjs.ics.ui.ThemeManager;
+import sk.upjs.ics.ui.WindowFrame;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
@@ -59,7 +59,7 @@ public class RegisterController {
             }
 
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            ThemeManager.apply(alert.getDialogPane());
+            WindowFrame.style(alert);
             LanguageManager.localizeAlertButtons(alert);
             alert.initOwner(usernameField.getScene().getWindow());
             alert.setTitle(LanguageManager.text("register.success.title"));

@@ -64,3 +64,15 @@
 .music-theme.dialog-pane > .header-panel { -fx-background-color: -music-background; }
 .music-theme.dialog-pane .button { -fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; }
 .music-theme.dialog-pane .button:default { -fx-background-color: -music-accent; -fx-text-fill: -music-on-accent; }
+
+.window-bar { -fx-background-color: -music-surface; }
+.window-bar .button {
+    -fx-background-color: transparent; -fx-text-fill: -music-secondary;
+    -fx-background-radius: 0; -fx-pref-width: 42; -fx-pref-height: 28;
+}
+.window-bar .button:hover { -fx-background-color: -music-accent-soft; }
+.home-entry {
+    -fx-background-color: -music-input; -fx-text-fill: -music-text;
+    -fx-alignment: center-left; -fx-cursor: hand; -fx-padding: 7 10;
+}
+.home-entry:hover { -fx-background-color: -music-accent-soft; }

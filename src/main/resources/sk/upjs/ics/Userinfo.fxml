@@ -41,6 +41,10 @@
         </VBox>
         <HBox spacing="40.0">
             <VBox spacing="4.0">
+                <Label text="%account.userId" style="-fx-text-fill: -music-muted; -fx-font-size: 11px;"/>
+                <Label fx:id="userIdLabel"/>
+            </VBox>
+            <VBox spacing="4.0">
                 <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%account.role"/>
                 <Label fx:id="roleLabel" style="-fx-text-fill: -music-accent-text; -fx-font-size: 13px;"
                        text="%role.unknown"/>

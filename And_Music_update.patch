@@ -1,0 +1,1722 @@
+diff --git a/src/main/java/sk/upjs/ics/DAO/ArtistDAO.java b/src/main/java/sk/upjs/ics/DAO/ArtistDAO.java
+index 1e3f2c4308e4cde3a8cba5cb77c78565bd7d4a18..c3fdf07682321a09f7226e4372c1a0ba3b83847d 100644
+--- a/src/main/java/sk/upjs/ics/DAO/ArtistDAO.java
++++ b/src/main/java/sk/upjs/ics/DAO/ArtistDAO.java
+@@ -17,6 +17,7 @@ public interface ArtistDAO {
+ 
+     void update(Artist artist);
+ 
++    boolean lockManagedArtist(long userId, long artistId);
+     void delete(long id);
+ 
+     List<Artist> findByUserId(long userId);
+diff --git a/src/main/java/sk/upjs/ics/DAO/PlaybackHistoryDAO.java b/src/main/java/sk/upjs/ics/DAO/PlaybackHistoryDAO.java
+index a5fcff11248bb28331bfe44591b28ddbe5e98040..63a431e43270502df62fcc449b1f60c1ca7e76e9 100644
+--- a/src/main/java/sk/upjs/ics/DAO/PlaybackHistoryDAO.java
++++ b/src/main/java/sk/upjs/ics/DAO/PlaybackHistoryDAO.java
+@@ -1,10 +1,12 @@
+ package sk.upjs.ics.DAO;
+ import sk.upjs.ics.model.PlaybackHistory;
++import sk.upjs.ics.model.Song;
+ import java.util.List;
+ public interface PlaybackHistoryDAO {
+     PlaybackHistory add(long userId, long songId);
+     PlaybackHistory findById(long id);
+     List<PlaybackHistory> findByUserId(long userId);
++    List<Song> recentSongs(long userId, int limit);
+     void updateProgress(long id, int progressSeconds, boolean completed);
+     void delete(long id);
+     void clear(long userId);
+diff --git a/src/main/java/sk/upjs/ics/DAO/SongDAO.java b/src/main/java/sk/upjs/ics/DAO/SongDAO.java
+index 8f7b476f78449730905517838e5a2083380bb0a3..16199a95386e3448d78579fc0a2151fc36e7d009 100644
+--- a/src/main/java/sk/upjs/ics/DAO/SongDAO.java
++++ b/src/main/java/sk/upjs/ics/DAO/SongDAO.java
+@@ -9,6 +9,7 @@ public interface SongDAO {
+     Song findByJamendoId(long jamendoId);
+     List<Song> findAllPublic();
+     List<Song> findByArtist(String artistName);
++    List<Song> findPublicByAlbumId(long albumId);
+     List<Song> findByAlbum(String albumTitle);
+     List<Song> findByGenre(String genreName);
+     List<Song> findByMood(String moodName);
+diff --git a/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresArtistDAO.java b/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresArtistDAO.java
+index e961c453c08b2fb1619bdcf49394e966229fe22a..89b11403dd0a2b85c7baeb975cb840fc5832439b 100644
+--- a/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresArtistDAO.java
++++ b/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresArtistDAO.java
+@@ -53,6 +53,17 @@ public class PostgresArtistDAO implements ArtistDAO {
+         }
+     }
+ 
++    @Override
++    public boolean lockManagedArtist(long userId, long artistId) {
++        return !jdbcTemplate.queryForList("""
++                SELECT a.id FROM artists a
++                JOIN user_artists ua ON ua.artist_id = a.id
++                JOIN users u ON u.id = ua.user_id
++                WHERE a.id = ? AND u.id = ? AND u.active AND u.role <> 'LISTENER'
++                FOR UPDATE OF a, ua, u
++                """, Long.class, artistId, userId).isEmpty();
++    }
++
+     @Override
+     public void delete(long id) {
+         jdbcTemplate.update("DELETE FROM artists WHERE id = ?", id);
+diff --git a/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresPlaybackHistoryDAO.java b/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresPlaybackHistoryDAO.java
+index 2751b003d014e03445fc410c6a7ab4bdc3559563..c1148f2f27672945773cf67a4cfc53b621dcccff 100644
+--- a/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresPlaybackHistoryDAO.java
++++ b/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresPlaybackHistoryDAO.java
+@@ -4,6 +4,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
+ import sk.upjs.ics.DatabaseConnection;
+ import sk.upjs.ics.DAO.PlaybackHistoryDAO;
+ import sk.upjs.ics.model.PlaybackHistory;
++import sk.upjs.ics.model.Song;
+ import java.sql.ResultSet;
+ import java.sql.SQLException;
+ import java.time.OffsetDateTime;
+@@ -27,6 +28,20 @@ public class PostgresPlaybackHistoryDAO implements PlaybackHistoryDAO {
+         return jdbcTemplate.query("SELECT * FROM playback_history WHERE user_id = ? ORDER BY played_at DESC, id DESC", this::mapPlaybackHistory, userId);
+     }
+ 
++    @Override
++    public List<Song> recentSongs(long userId, int limit) {
++        return jdbcTemplate.query("""
++                SELECT s.* FROM songs s
++                JOIN (SELECT DISTINCT ON (song_id) song_id, played_at, id
++                      FROM playback_history WHERE user_id = ?
++                      ORDER BY song_id, played_at DESC, id DESC) h ON h.song_id = s.id
++                WHERE s.is_public OR EXISTS (
++                    SELECT 1 FROM user_artists ua JOIN users u ON u.id = ua.user_id
++                    WHERE ua.artist_id = s.artist_id AND u.id = ? AND u.role <> 'LISTENER')
++                ORDER BY h.played_at DESC, h.id DESC LIMIT ?
++                """, PostgresSongDAO::mapSong, userId, userId, limit);
++    }
++
+     @Override
+     public void updateProgress(long id, int progressSeconds, boolean completed) {
+         int rows = jdbcTemplate.update("UPDATE playback_history SET progress_seconds = ?, completed = ? WHERE id = ?", progressSeconds, completed, id);
+diff --git a/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresSongDAO.java b/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresSongDAO.java
+index 2e880b629c987735a285e2b3ffad95ddcd1f4184..b2d08598c7f3c0b3244e19b51e98e840b92e4db8 100644
+--- a/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresSongDAO.java
++++ b/src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresSongDAO.java
+@@ -46,6 +46,11 @@ public class PostgresSongDAO implements SongDAO {
+                 """, PostgresSongDAO::mapSong, artistName);
+     }
+     @Override
++    public List<Song> findPublicByAlbumId(long albumId) {
++        return jdbcTemplate.query("SELECT * FROM songs WHERE album_id = ? AND is_public ORDER BY title, id",
++                PostgresSongDAO::mapSong, albumId);
++    }
++    @Override
+     public List<Song> findByAlbum(String albumTitle) {
+         return jdbcTemplate.query("""
+                 SELECT s.* FROM songs s JOIN albums x ON x.id = s.album_id
+diff --git a/src/main/java/sk/upjs/ics/MusicApp.java b/src/main/java/sk/upjs/ics/MusicApp.java
+index 5836b5c39d413997d3fc8626dd2a4bd5ba67193e..337aa17786e33de64a866ae091c5b443c7803959 100644
+--- a/src/main/java/sk/upjs/ics/MusicApp.java
++++ b/src/main/java/sk/upjs/ics/MusicApp.java
+@@ -3,9 +3,10 @@ package sk.upjs.ics;
+ import javafx.application.Application;
+ import javafx.fxml.FXMLLoader;
+ import javafx.scene.Parent;
+-import sk.upjs.ics.ui.ThemeManager;
++import sk.upjs.ics.ui.WindowFrame;
+ import sk.upjs.ics.ui.LanguageManager;
+ import javafx.stage.Stage;
++import javafx.stage.StageStyle;
+ 
+ public class MusicApp extends Application {
+ 
+@@ -14,7 +15,8 @@ public class MusicApp extends Application {
+         var loader = new FXMLLoader(getClass().getResource("Login.fxml"));
+         loader.setResources(LanguageManager.getBundle());
+         Parent rootPane = loader.load();
+-        var scene = ThemeManager.createScene(rootPane);
++        stage.initStyle(StageStyle.UNDECORATED);
++        var scene = WindowFrame.scene(stage, rootPane);
+         stage.setTitle(LanguageManager.text("app.login.title"));
+         stage.setScene(scene);
+         stage.show();
+diff --git a/src/main/java/sk/upjs/ics/api/JamendoClient.java b/src/main/java/sk/upjs/ics/api/JamendoClient.java
+index 9d5e967df81eb44ce95c338a979a32238cb24e2e..0aca4b68a5fea88ec8ce065e8da9e323844dc6d6 100644
+--- a/src/main/java/sk/upjs/ics/api/JamendoClient.java
++++ b/src/main/java/sk/upjs/ics/api/JamendoClient.java
+@@ -2,6 +2,7 @@ package sk.upjs.ics.api;
+ 
+ import com.fasterxml.jackson.databind.JsonNode;
+ import com.fasterxml.jackson.databind.ObjectMapper;
++import sk.upjs.ics.model.AlbumMatch;
+ import sk.upjs.ics.DAO.JamendoDAO;
+ 
+ import java.io.IOException;
+@@ -43,9 +44,7 @@ public class JamendoClient implements JamendoDAO {
+ 
+     @Override
+     public List<JamendoTrack> search(String query, List<String> tags) throws IOException, InterruptedException {
+-        String url = endpoint.toString()
+-                + "?client_id=" + URLEncoder.encode(clientId, StandardCharsets.UTF_8)
+-                + "&format=json&limit=20&audioformat=mp32";
++        String url = url(endpoint, 20) + "&audioformat=mp32";
+         if (query != null && !query.isBlank()) {
+             url += "&search=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
+         }
+@@ -55,6 +54,38 @@ public class JamendoClient implements JamendoDAO {
+                     .map(tag -> URLEncoder.encode(tag, StandardCharsets.UTF_8)).toList());
+         }
+ 
++        return tracks(request(url));
++    }
++
++    private String url(URI resource, int limit) {
++        return resource + "?client_id=" + URLEncoder.encode(clientId, StandardCharsets.UTF_8)
++                + "&format=json&limit=" + limit;
++    }
++
++    public List<AlbumMatch> searchAlbums(String title) throws IOException, InterruptedException {
++        String url = url(endpoint.resolve("../albums/"), 20)
++                + "&namesearch=" + URLEncoder.encode(title, StandardCharsets.UTF_8);
++        List<AlbumMatch> albums = new ArrayList<>();
++        for (JsonNode node : request(url)) {
++            long id = node.path("id").asLong();
++            if (id > 0) albums.add(new AlbumMatch(null, id, node.path("name").asText(),
++                    node.path("artist_name").asText()));
++        }
++        return albums;
++    }
++
++    public List<JamendoTrack> albumTracks(long albumId) throws IOException, InterruptedException {
++        String url = url(endpoint, 200) + "&album_id=" + albumId + "&order=id&audioformat=mp32";
++        List<JamendoTrack> album = new ArrayList<>();
++        List<JamendoTrack> page;
++        do {
++            page = tracks(request(url + "&offset=" + album.size()));
++            album.addAll(page);
++        } while (page.size() == 200);
++        return album;
++    }
++
++    private JsonNode request(String url) throws IOException, InterruptedException {
+         HttpRequest request = HttpRequest.newBuilder()
+                 .uri(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build();
+         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+@@ -75,6 +106,10 @@ public class JamendoClient implements JamendoDAO {
+             throw new IOException("Invalid Jamendo response");
+         }
+ 
++        return results;
++    }
++
++    private List<JamendoTrack> tracks(JsonNode results) throws IOException {
+         List<JamendoTrack> tracks = new ArrayList<>();
+         for (JsonNode node : results) {
+             String albumIdValue = node.path("album_id").asText("");
+diff --git a/src/main/java/sk/upjs/ics/controller/ArtistManagementController.java b/src/main/java/sk/upjs/ics/controller/ArtistManagementController.java
+index 63e000ad703c8a24adbb3f78dc9b26b65fc48cc8..4bf04196dfedd7f687477149f76f782532831e6a 100644
+--- a/src/main/java/sk/upjs/ics/controller/ArtistManagementController.java
++++ b/src/main/java/sk/upjs/ics/controller/ArtistManagementController.java
+@@ -4,8 +4,9 @@ import javafx.fxml.FXMLLoader;
+ import javafx.scene.Parent;
+ import javafx.stage.Modality;
+ import javafx.stage.Stage;
++import javafx.stage.StageStyle;
+ import java.io.IOException;
+-import sk.upjs.ics.ui.ThemeManager;
++import sk.upjs.ics.ui.WindowFrame;
+ 
+ import javafx.collections.FXCollections;
+ import javafx.fxml.FXML;
+@@ -25,6 +26,7 @@ public class ArtistManagementController {
+     @FXML private ListView<Artist> artistListView;
+     @FXML private TextField newArtistNameField;
+     @FXML private TextArea newArtistDescriptionArea;
++    @FXML private Button deleteArtistButton;
+     @FXML private Button saveArtistButton;
+     @FXML private TextField managerIdField;
+     @FXML private Button addManagerButton;
+@@ -61,6 +63,8 @@ public class ArtistManagementController {
+                 .addListener((obs, oldArtist, artist) -> showArtist(artist));
+         albumListView.getSelectionModel().selectedItemProperty()
+                 .addListener((obs, oldAlbum, album) -> showAlbum(album));
++        deleteArtistButton.visibleProperty().bind(saveArtistButton.visibleProperty());
++        deleteArtistButton.managedProperty().bind(deleteArtistButton.visibleProperty());
+         showCreateForm();
+     }
+ 
+@@ -175,6 +179,24 @@ public class ArtistManagementController {
+         } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+     }
+ 
++    @FXML private void handleDeleteArtist() {
++        Artist artist = artistListView.getSelectionModel().getSelectedItem();
++        if (artist == null) return;
++        Alert dialog = new Alert(Alert.AlertType.CONFIRMATION);
++        WindowFrame.style(dialog);
++        LanguageManager.localizeAlertButtons(dialog);
++        dialog.initOwner(artistListView.getScene().getWindow());
++        dialog.setHeaderText(LanguageManager.text("artist.confirmDelete", artist.getName()));
++        dialog.setContentText(LanguageManager.text("artist.deleteWarning"));
++        if (dialog.showAndWait().map(ButtonType::getButtonData).orElse(ButtonBar.ButtonData.CANCEL_CLOSE)
++                != ButtonBar.ButtonData.OK_DONE) return;
++        try {
++            artistService.deleteArtist(user.getId(), artist.getId());
++            loadArtists();
++            statusLabel.setText(LanguageManager.text("artist.deleted"));
++        } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
++    }
++
+     @FXML private void handleAddManager() {
+         Artist selected = artistListView.getSelectionModel().getSelectedItem();
+         if (selected == null) return;
+@@ -244,9 +266,9 @@ public class ArtistManagementController {
+             SongManagementController controller = loader.getController();
+             controller.setUser(user);
+ 
+-            Stage stage = new Stage();
++            Stage stage = new Stage(StageStyle.UNDECORATED);
+             stage.setTitle("Your songs - &Music");
+-            stage.setScene(ThemeManager.createScene(view));
++            stage.setScene(WindowFrame.scene(stage, view));
+             stage.initOwner(artistListView.getScene().getWindow());
+             stage.initModality(Modality.WINDOW_MODAL);
+             stage.show();
+diff --git a/src/main/java/sk/upjs/ics/controller/LoginController.java b/src/main/java/sk/upjs/ics/controller/LoginController.java
+index 3f6428a02a9cbcd8eabeb71f6dba84b63283ad03..0c02719ee4a41dfc97002c41c9aad1527aa4eea0 100644
+--- a/src/main/java/sk/upjs/ics/controller/LoginController.java
++++ b/src/main/java/sk/upjs/ics/controller/LoginController.java
+@@ -1,6 +1,7 @@
+ package sk.upjs.ics.controller;
+ 
+ import sk.upjs.ics.ui.ThemeManager;
++import sk.upjs.ics.ui.WindowFrame;
+ 
+ import javafx.event.ActionEvent;
+ import javafx.fxml.FXML;
+@@ -13,6 +14,7 @@ import javafx.scene.control.PasswordField;
+ import javafx.scene.control.TextField;
+ import javafx.stage.Modality;
+ import javafx.stage.Stage;
++import javafx.stage.StageStyle;
+ import sk.upjs.ics.Factory;
+ import sk.upjs.ics.model.User;
+ import sk.upjs.ics.ui.LanguageManager;
+@@ -73,7 +75,7 @@ public class LoginController {
+             controller.usernameField.setText(username);
+             controller.passwordField.setText(password);
+             Stage stage = (Stage) usernameField.getScene().getWindow();
+-            stage.setScene(ThemeManager.createScene(loginView));
++            stage.setScene(WindowFrame.scene(stage, loginView));
+             stage.setTitle(LanguageManager.text("app.login.title"));
+         } catch (IOException e) {
+             throw new IllegalStateException("Could not reload the login screen.", e);
+@@ -127,7 +129,7 @@ public class LoginController {
+             mainController.setUser(user);
+ 
+             Stage stage = (Stage) usernameField.getScene().getWindow();
+-            stage.setScene(ThemeManager.createScene(mainView));
++            stage.setScene(WindowFrame.scene(stage, mainView));
+             stage.setTitle("&Music");
+         } catch (UnsupportedOperationException e) {
+             LOG.log(Level.WARNING, "Login is unavailable", e);
+@@ -146,9 +148,9 @@ public class LoginController {
+             loader.setResources(LanguageManager.getBundle());
+             Parent registrationView = loader.load();
+ 
+-            Stage registrationStage = new Stage();
++            Stage registrationStage = new Stage(StageStyle.UNDECORATED);
+             registrationStage.setTitle(LanguageManager.text("app.register.title"));
+-            registrationStage.setScene(ThemeManager.createScene(registrationView));
++            registrationStage.setScene(WindowFrame.scene(registrationStage, registrationView));
+             registrationStage.initOwner(usernameField.getScene().getWindow());
+             registrationStage.initModality(Modality.WINDOW_MODAL);
+             registrationStage.setResizable(false);
+diff --git a/src/main/java/sk/upjs/ics/controller/MainController.java b/src/main/java/sk/upjs/ics/controller/MainController.java
+index b08c512ef6ad2f2d06f3bd0685d1b7803ccfde3b..f946f25bf445f602d51b0974030619065b3c07d8 100644
+--- a/src/main/java/sk/upjs/ics/controller/MainController.java
++++ b/src/main/java/sk/upjs/ics/controller/MainController.java
+@@ -3,6 +3,17 @@ package sk.upjs.ics.controller;
+ import javafx.animation.KeyFrame;
+ import javafx.animation.Timeline;
+ import javafx.beans.value.ChangeListener;
++import javafx.concurrent.Task;
++import javafx.scene.image.Image;
++import javafx.scene.image.ImageView;
++import sk.upjs.ics.model.Playlist;
++import sk.upjs.ics.model.Song;
++import java.nio.file.Path;
++import java.util.List;
++import java.util.HashMap;
++import java.util.Map;
++import java.util.concurrent.Callable;
++import java.util.function.Consumer;
+ import javafx.event.EventHandler;
+ import javafx.fxml.FXML;
+ import javafx.fxml.FXMLLoader;
+@@ -20,6 +31,7 @@ import javafx.scene.layout.VBox;
+ import javafx.scene.text.Text;
+ import javafx.stage.Modality;
+ import javafx.stage.Stage;
++import javafx.stage.StageStyle;
+ import javafx.stage.Window;
+ import javafx.stage.WindowEvent;
+ import javafx.util.Duration;
+@@ -29,6 +41,7 @@ import sk.upjs.ics.model.User;
+ import sk.upjs.ics.player.PlaybackSession;
+ import sk.upjs.ics.ui.LanguageManager;
+ import sk.upjs.ics.ui.ThemeManager;
++import sk.upjs.ics.ui.WindowFrame;
+ 
+ import java.io.IOException;
+ import java.util.Locale;
+@@ -53,6 +66,10 @@ public class MainController {
+     @FXML private Label currentTrackTitleLabel;
+     @FXML private Label currentTrackArtistLabel;
+ 
++    @FXML private VBox collectionItems, libraryItems, discoverItems, recentItems;
++    @FXML private ImageView trackCover;
++    private final Map<VBox, Task<?>> homeLoads = new HashMap<>();
++
+     private User user;
+     private SearchController searchController;
+     private DiscoverController discoverController;
+@@ -64,6 +81,7 @@ public class MainController {
+     private final Slider volume = new Slider(0, 100, 50);
+     private final Label time = new Label("0:00 / 0:00");
+     private final Label playerStatus = new Label("Ready");
++    private boolean showingTrack;
+     private boolean updatingPosition;
+     private boolean updatingLanguage;
+     private boolean disposed;
+@@ -78,7 +96,7 @@ public class MainController {
+     @FXML private void initialize() {
+         ThemeManager.bindToggle(themeButton);
+         initializeLanguageBox();
+-        playback = new PlaybackSession(Factory.INSTANCE.getPlaybackService(), playerStatus::setText);
++        playback = new PlaybackSession(Factory.INSTANCE.getPlaybackService(), playerStatus::setText, this::loadRecent);
+         installPlayerControls();
+         timer = new Timeline(new KeyFrame(Duration.millis(250), event -> refreshPlayer()));
+         timer.setCycleCount(Timeline.INDEFINITE);
+@@ -133,7 +151,7 @@ public class MainController {
+             replacement = loader.getController();
+             replacement.setUser(user);
+             replacement.volume.setValue(volume.getValue());
+-            nextScene = ThemeManager.createScene(view);
++            nextScene = WindowFrame.scene(stage, view);
+         } catch (IOException | RuntimeException e) {
+             if (replacement != null) replacement.dispose();
+             LOG.log(Level.WARNING, "Could not reload the main screen for the selected language", e);
+@@ -216,7 +234,17 @@ public class MainController {
+                 + " / " + formatTime(duration));
+         playPause.setText(playback.isPlaying() ? "Pause" : "Play");
+         playPause.setDisable(!playback.canPause());
+-        stop.setDisable(!playback.hasTrack());
++        boolean active = playback.hasTrack();
++        stop.setDisable(!active);
++        if (!active && showingTrack) {
++            trackCover.setImage(null);
++            currentTrackTitleLabel.setText(LanguageManager.text("player.empty"));
++            currentTrackArtistLabel.setText(LanguageManager.text("player.choose"));
++            showingTrack = false;
++        } else if (active && (trackCover.getImage() == null || trackCover.getImage().isError())) {
++            Image embedded = playback.embeddedCover();
++            if (embedded != null) trackCover.setImage(embedded);
++        }
+     }
+ 
+     private String formatTime(double seconds) {
+@@ -226,17 +254,127 @@ public class MainController {
+ 
+     private void playTrack(SearchResult result) {
+         if (disposed || user == null || user.getId() == null) return;
++        showingTrack = true;
+         currentTrackTitleLabel.setText(result.title());
+         currentTrackArtistLabel.setText(result.artist());
++        showCover(result.coverUrl());
+         playback.play(user.getId(), result);
+         refreshPlayer();
+     }
+ 
++    private void showCover(String source) {
++        trackCover.setImage(null);
++        if (source == null || source.isBlank()) return;
++        try {
++            String url = source.trim();
++            if (!url.matches("(?i)^(https?|file):.*")) url = Path.of(url).toUri().toString();
++            trackCover.setImage(new Image(url, 108, 108, true, true, true));
++        } catch (IllegalArgumentException ex) {
++            LOG.log(Level.FINE, "Invalid cover image", ex);
++        }
++    }
++
++    private record LibraryItems(List<Playlist> playlists, List<SearchResult> favorites) {}
++
++    private void refreshHome() {
++        if (disposed || user == null || user.getId() == null) return;
++        long userId = user.getId();
++        loadHome(libraryItems, () -> new LibraryItems(
++                Factory.INSTANCE.getPlaylistService().getUserPlaylists(userId),
++                describe(Factory.INSTANCE.getFavoriteSongService().getFavorites(userId))), items -> {
++            collectionItems.getChildren().clear();
++            libraryItems.getChildren().clear();
++            for (Playlist playlist : items.playlists()) {
++                for (VBox box : List.of(collectionItems, libraryItems)) {
++                    box.getChildren().add(homeButton(playlist.getName(), () -> openPlaylists(playlist)));
++                }
++            }
++            if (items.playlists().isEmpty()) homeMessage(collectionItems, "main.playlists.empty");
++            for (SearchResult song : items.favorites()) libraryItems.getChildren().add(trackButton(song));
++            if (libraryItems.getChildren().isEmpty()) homeMessage(libraryItems, "main.library.description");
++        });
++        loadHome(discoverItems, () -> {
++            List<Song> songs = Factory.INSTANCE.getDiscoverService().getDailySongs(userId, 5);
++            if (!songs.isEmpty()) return describe(songs);
++            List<Song> catalog = Factory.INSTANCE.getSongService().getPublicSongs();
++            if (!catalog.isEmpty()) return describe(catalog.stream().limit(5).toList());
++            try {
++                return Factory.INSTANCE.getJamendoDAO().search("").stream()
++                        .limit(5).map(SearchResult::remote).toList();
++            } catch (IllegalStateException unavailable) {
++                return List.<SearchResult>of();
++            }
++        }, tracks -> showTracks(discoverItems, tracks, "home.noDiscover"));
++        loadRecent();
++    }
++
++    private void loadRecent() {
++        if (disposed || user == null || user.getId() == null) return;
++        long userId = user.getId();
++        loadHome(recentItems, () -> describe(Factory.INSTANCE.getPlaybackHistoryService().recentSongs(userId, 5)),
++                tracks -> showTracks(recentItems, tracks, "home.noHistory"));
++    }
++
++    private List<SearchResult> describe(List<Song> songs) {
++        return songs.stream().map(Factory.INSTANCE.getSearchService()::describe).toList();
++    }
++
++    private <T> void loadHome(VBox section, Callable<T> query, Consumer<T> render) {
++        Task<T> task = new Task<>() {
++            @Override protected T call() throws Exception { return query.call(); }
++        };
++        Task<?> previous = homeLoads.put(section, task);
++        if (previous != null) previous.cancel();
++        if (section.getChildren().isEmpty()) homeMessage(section, "home.loading");
++        task.setOnSucceeded(e -> {
++            if (homeLoads.remove(section, task)) render.accept(task.getValue());
++        });
++        task.setOnFailed(e -> {
++            if (!homeLoads.remove(section, task)) return;
++            LOG.log(Level.WARNING, "Could not load home section", task.getException());
++            homeMessage(section, "home.failed");
++            if (section == libraryItems) homeMessage(collectionItems, "home.failed");
++        });
++        Thread thread = new Thread(task, "home-content");
++        thread.setDaemon(true);
++        thread.start();
++    }
++
++    private void homeMessage(VBox box, String key) {
++        Label message = new Label(LanguageManager.text(key));
++        message.setWrapText(true);
++        box.getChildren().setAll(message);
++    }
++
++    private Button homeButton(String title, Runnable action) {
++        Button button = new Button(title);
++        button.getStyleClass().add("home-entry");
++        button.setMinWidth(0);
++        button.setMaxWidth(Double.MAX_VALUE);
++        button.setTooltip(new Tooltip(title));
++        button.setOnAction(e -> action.run());
++        return button;
++    }
++
++    private Button trackButton(SearchResult track) {
++        Button button = homeButton(track.title() + " · " + track.artist(), () -> playTrack(track));
++        button.setDisable(!track.playable());
++        return button;
++    }
++
++    private void showTracks(VBox box, List<SearchResult> tracks, String emptyKey) {
++        box.getChildren().clear();
++        for (SearchResult track : tracks) box.getChildren().add(trackButton(track));
++        if (tracks.isEmpty()) homeMessage(box, emptyKey);
++    }
++
+     public void dispose() {
+         if (disposed) return;
+         disposed = true;
+         if (watchedScene != null) watchedScene.windowProperty().removeListener(windowListener);
+         if (watchedWindow != null) watchedWindow.removeEventHandler(WindowEvent.WINDOW_HIDDEN, hiddenHandler);
++        homeLoads.values().forEach(task -> task.cancel());
++        homeLoads.clear();
+         if (timer != null) timer.stop();
+         disposeCenterControllers();
+         if (playback != null) playback.close();
+@@ -251,6 +389,7 @@ public class MainController {
+         roleLabel.setText(LanguageManager.text(user.getRole() == null ? "role.unknown" :
+                 "role." + user.getRole().name().toLowerCase(Locale.ROOT)));
+         userAvatarButton.setText(getAvatarInitials(username));
++        refreshHome();
+     }
+     public User getUser() { return user; }
+     private String getAvatarInitials(String username) {
+@@ -268,28 +407,34 @@ public class MainController {
+             UserInfoController controller = loader.getController();
+             controller.setUser(user);
+             controller.setOnUserChanged(updated -> setUser(updated));
+-            Stage stage = new Stage();
++            Stage stage = new Stage(StageStyle.UNDECORATED);
+             stage.setTitle(LanguageManager.text("app.account.title"));
+-            stage.setScene(ThemeManager.createScene(view));
++            stage.setScene(WindowFrame.scene(stage, view));
+             stage.initOwner(userAvatarButton.getScene().getWindow());
+             stage.initModality(Modality.WINDOW_MODAL);
+             stage.setResizable(false);
++            stage.setOnHidden(event -> refreshHome());
+             stage.show();
+         } catch (IOException | RuntimeException e) { showError(LanguageManager.text("account.windowFailed"), e.getMessage()); }
+     }
+ 
+-    @FXML private void handleOpenPlaylists() {
++    @FXML private void handleOpenPlaylists() { openPlaylists(null); }
++
++    private void openPlaylists(Playlist selected) {
+         try {
+             FXMLLoader loader = new FXMLLoader(getClass().getResource("/sk/upjs/ics/Playlist.fxml"));
+             loader.setResources(LanguageManager.getBundle());
+             Parent view = loader.load();
+             PlaylistController controller = loader.getController();
++            controller.setOnPlay(this::playTrack);
+             controller.setUser(user);
+-            Stage stage = new Stage();
++            if (selected != null) controller.selectPlaylist(selected);
++            Stage stage = new Stage(StageStyle.UNDECORATED);
+             stage.setTitle(LanguageManager.text("app.playlists.title"));
+-            stage.setScene(ThemeManager.createScene(view));
++            stage.setScene(WindowFrame.scene(stage, view));
+             stage.initOwner(userAvatarButton.getScene().getWindow());
+             stage.initModality(Modality.WINDOW_MODAL);
++            stage.setOnHidden(event -> refreshHome());
+             stage.show();
+         } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.playlistsUnavailable"), e.getMessage()); }
+     }
+@@ -341,6 +486,7 @@ public class MainController {
+             centerContent.getChildren().setAll(homeContent);
+         }
+         updateNavigation(true, false);
++        refreshHome();
+     }
+ 
+     private void disposeCenterControllers() {
+@@ -364,7 +510,7 @@ public class MainController {
+ 
+     private void showError(String title, String message) {
+         Alert alert = new Alert(Alert.AlertType.ERROR);
+-        ThemeManager.apply(alert.getDialogPane());
++        WindowFrame.style(alert);
+         LanguageManager.localizeAlertButtons(alert);
+         alert.setTitle(title);
+         alert.setHeaderText(title);
+diff --git a/src/main/java/sk/upjs/ics/controller/PlaylistController.java b/src/main/java/sk/upjs/ics/controller/PlaylistController.java
+index 94387618a4ef271ae9f21c888aee31185157f1e2..e1deac9f581dbad4c548236fc7b568b51e4d0810 100644
+--- a/src/main/java/sk/upjs/ics/controller/PlaylistController.java
++++ b/src/main/java/sk/upjs/ics/controller/PlaylistController.java
+@@ -1,6 +1,6 @@
+ package sk.upjs.ics.controller;
+ 
+-import sk.upjs.ics.ui.ThemeManager;
++import sk.upjs.ics.ui.WindowFrame;
+ 
+ import javafx.collections.FXCollections;
+ import javafx.fxml.FXML;
+@@ -21,6 +21,9 @@ import sk.upjs.ics.model.User;
+ import sk.upjs.ics.service.PlaylistService;
+ import sk.upjs.ics.ui.LanguageManager;
+ 
++import javafx.scene.input.MouseButton;
++import sk.upjs.ics.model.SearchResult;
++import java.util.function.Consumer;
+ import java.util.Objects;
+ import java.util.Optional;
+ 
+@@ -53,6 +56,8 @@ public class PlaylistController {
+     @FXML
+     private Label songsEmptyLabel;
+ 
++    @FXML private Button playButton;
++    private Consumer<SearchResult> onPlay;
+     private User user;
+     private final PlaylistService playlistService = Factory.INSTANCE.getPlaylistService();
+ 
+@@ -68,7 +73,14 @@ public class PlaylistController {
+                         ? "  •  " + LanguageManager.text("search.public") : ""));
+             }
+         });
++        playButton.disableProperty().bind(songListView.getSelectionModel().selectedItemProperty().isNull());
+         songListView.setCellFactory(list -> new ListCell<>() {
++            {
++                setOnMouseClicked(e -> {
++                    if (!isEmpty() && e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2)
++                        playSong(getItem());
++                });
++            }
+             @Override
+             protected void updateItem(Song song, boolean empty) {
+                 super.updateItem(song, empty);
+@@ -87,6 +99,27 @@ public class PlaylistController {
+                         showPlaylist(selectedPlaylist));
+     }
+ 
++    public void setOnPlay(Consumer<SearchResult> onPlay) {
++        this.onPlay = Objects.requireNonNull(onPlay);
++    }
++
++    @FXML private void handlePlaySong() {
++        playSong(songListView.getSelectionModel().getSelectedItem());
++    }
++
++    private void playSong(Song song) {
++        if (song == null || onPlay == null) return;
++        try {
++            SearchResult track = Factory.INSTANCE.getSearchService().describe(song);
++            if (!track.playable()) {
++                statusLabel.setText(LanguageManager.text("player.failed.detail"));
++                return;
++            }
++            onPlay.accept(track);
++            handleClose();
++        } catch (RuntimeException e) { showOperationError(e); }
++    }
++
+     public void setUser(User user) {
+         this.user = user;
+         loadPlaylists();
+@@ -141,7 +174,7 @@ public class PlaylistController {
+         }
+ 
+         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+-        ThemeManager.apply(confirmation.getDialogPane());
++        WindowFrame.style(confirmation);
+         LanguageManager.localizeAlertButtons(confirmation);
+         confirmation.initOwner(playlistListView.getScene().getWindow());
+         confirmation.setTitle(LanguageManager.text("playlist.deleteTitle"));
+@@ -235,7 +268,7 @@ public class PlaylistController {
+         return true;
+     }
+ 
+-    private void selectPlaylist(Playlist playlist) {
++    public void selectPlaylist(Playlist playlist) {
+         for (Playlist item : playlistListView.getItems()) {
+             if (Objects.equals(item.getId(), playlist.getId())) {
+                 playlistListView.getSelectionModel().select(item);
+diff --git a/src/main/java/sk/upjs/ics/controller/RegisterController.java b/src/main/java/sk/upjs/ics/controller/RegisterController.java
+index 957e116752b8f64f877e1ce80bd0a25e880b891f..11dffecddbc577ebad7f93914b61cb917b952672 100644
+--- a/src/main/java/sk/upjs/ics/controller/RegisterController.java
++++ b/src/main/java/sk/upjs/ics/controller/RegisterController.java
+@@ -1,6 +1,6 @@
+ package sk.upjs.ics.controller;
+ 
+-import sk.upjs.ics.ui.ThemeManager;
++import sk.upjs.ics.ui.WindowFrame;
+ 
+ import javafx.fxml.FXML;
+ import javafx.scene.control.Alert;
+@@ -59,7 +59,7 @@ public class RegisterController {
+             }
+ 
+             Alert alert = new Alert(Alert.AlertType.INFORMATION);
+-            ThemeManager.apply(alert.getDialogPane());
++            WindowFrame.style(alert);
+             LanguageManager.localizeAlertButtons(alert);
+             alert.initOwner(usernameField.getScene().getWindow());
+             alert.setTitle(LanguageManager.text("register.success.title"));
+diff --git a/src/main/java/sk/upjs/ics/controller/SearchController.java b/src/main/java/sk/upjs/ics/controller/SearchController.java
+index 85be295e4e4e2556aad2fd915035a6c5813235be..0d71bf4dcc282cd962432371a23305441e553466 100644
+--- a/src/main/java/sk/upjs/ics/controller/SearchController.java
++++ b/src/main/java/sk/upjs/ics/controller/SearchController.java
+@@ -6,6 +6,9 @@ import javafx.fxml.FXML;
+ import javafx.geometry.Insets;
+ import javafx.geometry.Pos;
+ import javafx.scene.control.*;
++import javafx.scene.layout.FlowPane;
++import sk.upjs.ics.model.AlbumMatch;
++import java.util.concurrent.Callable;
+ import javafx.scene.layout.HBox;
+ import javafx.scene.layout.Priority;
+ import javafx.scene.layout.VBox;
+@@ -18,7 +21,7 @@ import sk.upjs.ics.model.SearchResult;
+ import sk.upjs.ics.model.User;
+ import sk.upjs.ics.service.SearchService;
+ import sk.upjs.ics.ui.LanguageManager;
+-import sk.upjs.ics.ui.ThemeManager;
++import sk.upjs.ics.ui.WindowFrame;
+ 
+ import java.text.MessageFormat;
+ import java.util.ArrayList;
+@@ -29,6 +32,9 @@ import java.util.function.Consumer;
+ import java.util.function.Function;
+ 
+ public class SearchController {
++    @FXML private ComboBox<String> categoryBox;
++    @FXML private FlowPane trackFilters;
++    @FXML private Button backButton;
+     @FXML private Label queryLabel;
+     @FXML private Label searchStatusLabel;
+     @FXML private VBox searchResultsContainer;
+@@ -45,7 +51,7 @@ public class SearchController {
+     private Task<FilterOptions> filterLoad;
+     private boolean updatingFilters;
+     private String lastQuery = "";
+-    private Task<SearchService.Results> activeSearch;
++    private Task<?> activeSearch;
+     private final List<Task<?>> playlistTasks = new ArrayList<>();
+     private Consumer<SearchResult> onPlay = track -> {};
+     private User user;
+@@ -54,6 +60,12 @@ public class SearchController {
+     public void setUser(User user) { this.user = user; }
+     public void setOnPlay(Consumer<SearchResult> onPlay) { this.onPlay = onPlay; }
+     @FXML private void initialize() {
++        updatingFilters = true;
++        categoryBox.getItems().setAll(LanguageManager.text("playlist.songs"), LanguageManager.text("album.title"),
++                LanguageManager.text("search.publicPlaylists"));
++        categoryBox.getSelectionModel().selectFirst();
++        categoryBox.valueProperty().addListener((obs, previous, category) -> handleFilterChanged());
++        updatingFilters = false;
+         genreLabel.setText(filterText("genre"));
+         moodLabel.setText(filterText("mood"));
+         genreBox.setPromptText(filterText("allGenres"));
+@@ -132,25 +144,97 @@ public class SearchController {
+         Mood mood = moodBox.getValue();
+         queryLabel.setText(query.isEmpty() ? filterText("title") : filterText("resultsFor", query));
+         searchResultsContainer.getChildren().clear();
++        backButton.setVisible(false);
++        backButton.setManaged(false);
++        int category = categoryBox.getSelectionModel().getSelectedIndex();
++        trackFilters.setVisible(category == 0);
++        trackFilters.setManaged(category == 0);
++        filterStatusLabel.setVisible(category == 0);
++        filterStatusLabel.setManaged(category == 0);
++        if (category != 0) {
++            if (query.isEmpty()) {
++                searchStatusLabel.setText(LanguageManager.text("search.collectionPrompt"));
++                return;
++            }
++            if (category == 1) searchAlbums(query);
++            else searchPlaylists(query);
++            return;
++        }
+         if (query.isEmpty() && genre == null && mood == null) {
+             searchStatusLabel.setText(filterText("prompt"));
+             return;
+         }
+-        searchStatusLabel.setText(filterText("searching"));
+-        Task<SearchService.Results> task = new Task<>() {
+-            @Override protected SearchService.Results call() throws Exception {
+-                return Factory.INSTANCE.getSearchService().search(query, genre, mood);
++        loadResults(() -> Factory.INSTANCE.getSearchService().search(query, genre, mood), this::showTracks);
++    }
++
++    private void searchAlbums(String query) {
++        loadResults(() -> Factory.INSTANCE.getAlbumService().searchCatalog(query), results -> {
++            showCount(results.albums().size(), results.offline());
++            for (AlbumMatch album : results.albums()) {
++                addCollection(album.title() + " · " + album.artist(), () -> {
++                    openDetail(album.title());
++                    loadResults(() -> Factory.INSTANCE.getAlbumService().tracks(album), this::showTracks);
++                });
+             }
++        });
++    }
++
++    private void searchPlaylists(String query) {
++        long userId = user.getId();
++        var service = Factory.INSTANCE.getPlaylistService();
++        loadResults(() -> service.searchOtherPublicPlaylists(userId, query), playlists -> {
++            showCount(playlists.size(), false);
++            for (Playlist playlist : playlists) {
++                addCollection(playlist.getName() + " · #" + playlist.getUserId(), () -> {
++                    openDetail(playlist.getName());
++                    loadResults(() -> service.getPlaylistSongs(userId, playlist.getId()).stream()
++                            .map(Factory.INSTANCE.getSearchService()::describe).toList(),
++                            tracks -> showTracks(new SearchService.Results(tracks, false)));
++                });
++            }
++        });
++    }
++
++    private void addCollection(String title, Runnable open) {
++        Button button = new Button(title);
++        button.getStyleClass().add("home-entry");
++        button.setMaxWidth(Double.MAX_VALUE);
++        button.setOnAction(e -> open.run());
++        searchResultsContainer.getChildren().add(button);
++    }
++
++    private void openDetail(String title) {
++        queryLabel.setText(title);
++        searchResultsContainer.getChildren().clear();
++        backButton.setManaged(true);
++        backButton.setVisible(true);
++    }
++
++    @FXML private void handleBack() { search(lastQuery); }
++
++    private void showCount(int count, boolean offline) {
++        searchStatusLabel.setText(LanguageManager.text("search.matches", count)
++                + (offline ? " " + filterText("localOnly") : ""));
++    }
++
++    private void showTracks(SearchService.Results results) {
++        searchStatusLabel.setText((results.tracks().isEmpty() ? filterText("empty") :
++                filterText("found", results.tracks().size()))
++                + (results.jamendoUnavailable() ? " " + filterText("localOnly") : ""));
++        results.tracks().forEach(track -> searchResultsContainer.getChildren().add(createTrackRow(track)));
++    }
++
++    private <T> void loadResults(Callable<T> query, Consumer<T> render) {
++        cancelSearch();
++        searchStatusLabel.setText(filterText("searching"));
++        Task<T> task = new Task<>() {
++            @Override protected T call() throws Exception { return query.call(); }
+         };
+         activeSearch = task;
+         task.setOnSucceeded(event -> {
+             if (disposed || activeSearch != task) return;
+-            SearchService.Results results = task.getValue();
+-            searchStatusLabel.setText((results.tracks().isEmpty() ? filterText("empty") :
+-                    filterText("found", results.tracks().size()))
+-                    + (results.jamendoUnavailable() ? " " + filterText("localOnly") : ""));
+-            results.tracks().forEach(track -> searchResultsContainer.getChildren().add(createTrackRow(track)));
+             activeSearch = null;
++            render.accept(task.getValue());
+         });
+         task.setOnFailed(event -> {
+             if (disposed || activeSearch != task) return;
+@@ -176,11 +260,11 @@ public class SearchController {
+         Integer seconds = track.durationSeconds();
+         Label duration = new Label(seconds == null ? "N/A" : String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60));
+         duration.setStyle("-fx-text-fill: -music-secondary;");
+-        Button play = new Button("Play");
++        Button play = new Button(LanguageManager.text("search.play"));
+         play.setDisable(!track.playable());
+         play.setStyle("-fx-background-color: -music-accent; -fx-text-fill: -music-on-accent; -fx-background-radius: 16;");
+         play.setOnAction(event -> onPlay.accept(track));
+-        Button add = new Button("Add to playlist");
++        Button add = new Button(LanguageManager.text("search.add"));
+         add.setStyle("-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 16;");
+         add.setOnAction(event -> choosePlaylist(track, add));
+         HBox row = new HBox(12, info, duration, add, play);
+@@ -208,7 +292,7 @@ public class SearchController {
+             List<Playlist> playlists = task.getValue();
+             if (playlists.isEmpty()) { searchStatusLabel.setText("Create a playlist first."); return; }
+             Dialog<Playlist> dialog = new Dialog<>();
+-            ThemeManager.apply(dialog.getDialogPane());
++            WindowFrame.style(dialog);
+             dialog.initOwner(searchResultsContainer.getScene().getWindow());
+             dialog.setTitle("Add to playlist");
+             dialog.setHeaderText("Choose a playlist for \"" + track.title() + "\".");
+diff --git a/src/main/java/sk/upjs/ics/controller/SongManagementController.java b/src/main/java/sk/upjs/ics/controller/SongManagementController.java
+index 02081f755de1e4ac70adb0fbe8f490a79fff292d..35090bd5a9ed311875c1cf15e89edd10cedd2710 100644
+--- a/src/main/java/sk/upjs/ics/controller/SongManagementController.java
++++ b/src/main/java/sk/upjs/ics/controller/SongManagementController.java
+@@ -8,7 +8,7 @@ import javafx.stage.Window;
+ import sk.upjs.ics.Factory;
+ import sk.upjs.ics.model.*;
+ import sk.upjs.ics.service.*;
+-import sk.upjs.ics.ui.ThemeManager;
++import sk.upjs.ics.ui.WindowFrame;
+ 
+ import java.io.File;
+ import java.io.IOException;
+@@ -456,7 +456,7 @@ public class SongManagementController {
+         Alert confirmation = new Alert(
+                 Alert.AlertType.CONFIRMATION);
+ 
+-        ThemeManager.apply(confirmation.getDialogPane());
++        WindowFrame.style(confirmation);
+         confirmation.setTitle("Delete song");
+         confirmation.setHeaderText(
+                 "Delete \"" + editingSong.getTitle() + "\"?");
+@@ -509,7 +509,7 @@ public class SongManagementController {
+ 
+     private void showMessage(String title, String message) {
+         Alert alert = new Alert(Alert.AlertType.WARNING);
+-        ThemeManager.apply(alert.getDialogPane());
++        WindowFrame.style(alert);
+         alert.setTitle(title);
+         alert.setHeaderText(title);
+         alert.setContentText(message);
+@@ -518,7 +518,7 @@ public class SongManagementController {
+ 
+     private void showError(String title, Exception exception) {
+         Alert alert = new Alert(Alert.AlertType.ERROR);
+-        ThemeManager.apply(alert.getDialogPane());
++        WindowFrame.style(alert);
+         alert.setTitle(title);
+         alert.setHeaderText(title);
+         alert.setContentText(
+diff --git a/src/main/java/sk/upjs/ics/controller/UserInfoController.java b/src/main/java/sk/upjs/ics/controller/UserInfoController.java
+index bc1308efc89836397e50101436dbfe3856d57e08..435e0253617dfc9e49e83eb42b5c2af74faf59ed 100644
+--- a/src/main/java/sk/upjs/ics/controller/UserInfoController.java
++++ b/src/main/java/sk/upjs/ics/controller/UserInfoController.java
+@@ -1,6 +1,7 @@
+ package sk.upjs.ics.controller;
+ 
+ import sk.upjs.ics.ui.ThemeManager;
++import sk.upjs.ics.ui.WindowFrame;
+ 
+ import javafx.fxml.FXML;
+ import javafx.scene.control.Button;
+@@ -9,6 +10,7 @@ import javafx.scene.Parent;
+ import javafx.scene.control.Alert;
+ import javafx.scene.control.Label;
+ import javafx.stage.Stage;
++import javafx.stage.StageStyle;
+ import javafx.stage.Modality;
+ import sk.upjs.ics.model.User;
+ import sk.upjs.ics.ui.LanguageManager;
+@@ -40,6 +42,8 @@ public class UserInfoController {
+     }
+ 
+ 
++    @FXML private Label userIdLabel;
++
+     @FXML
+     private Label usernameLabel;
+ 
+@@ -65,6 +69,8 @@ public class UserInfoController {
+ 
+     public void setUser(User user) {
+         this.user = Objects.requireNonNull(user, "user");
++        userIdLabel.setText(user.getId() == null ? LanguageManager.text("account.notAvailable")
++                : user.getId().toString());
+         usernameLabel.setText(displayValue(user.getUsername()));
+         emailLabel.setText(displayValue(user.getEmail()));
+         roleLabel.setText(user.getRole() == null
+@@ -104,9 +110,9 @@ public class UserInfoController {
+             Parent view = loader.load();
+             ArtistManagementController controller = loader.getController();
+             controller.setUser(user);
+-            Stage stage = new Stage();
++            Stage stage = new Stage(StageStyle.UNDECORATED);
+             stage.setTitle(LanguageManager.text("artist.management.title"));
+-            stage.setScene(ThemeManager.createScene(view));
++            stage.setScene(WindowFrame.scene(stage, view));
+             stage.initOwner(usernameLabel.getScene().getWindow());
+             stage.initModality(Modality.WINDOW_MODAL);
+             stage.show();
+@@ -117,7 +123,7 @@ public class UserInfoController {
+ 
+     private void showError(String title, String message) {
+         Alert alert = new Alert(Alert.AlertType.ERROR);
+-        ThemeManager.apply(alert.getDialogPane());
++        WindowFrame.style(alert);
+         LanguageManager.localizeAlertButtons(alert);
+         alert.initOwner(usernameLabel.getScene().getWindow());
+         alert.setTitle(title);
+@@ -135,12 +141,12 @@ public class UserInfoController {
+             Parent loginView = loader.load();
+             Stage infoStage = (Stage) usernameLabel.getScene().getWindow();
+             Stage mainStage = (Stage) infoStage.getOwner();
+-            mainStage.setScene(ThemeManager.createScene(loginView));
++            mainStage.setScene(WindowFrame.scene(mainStage, loginView));
+             mainStage.setTitle(LanguageManager.text("app.login.title"));
+             infoStage.close();
+         } catch (IOException e) {
+             Alert alert = new Alert(Alert.AlertType.ERROR);
+-            ThemeManager.apply(alert.getDialogPane());
++            WindowFrame.style(alert);
+             LanguageManager.localizeAlertButtons(alert);
+             alert.initOwner(usernameLabel.getScene().getWindow());
+             alert.setTitle(LanguageManager.text("account.logoutFailed"));
+diff --git a/src/main/java/sk/upjs/ics/model/AlbumMatch.java b/src/main/java/sk/upjs/ics/model/AlbumMatch.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7c196cc8f815cd76929ed23657a89ae9899c6936
+--- /dev/null
++++ b/src/main/java/sk/upjs/ics/model/AlbumMatch.java
+@@ -0,0 +1,4 @@
++package sk.upjs.ics.model;
++
++/** Catalog entry with independent database and Jamendo identifiers. */
++public record AlbumMatch(Long localId, Long jamendoId, String title, String artist) {}
+diff --git a/src/main/java/sk/upjs/ics/model/SearchResult.java b/src/main/java/sk/upjs/ics/model/SearchResult.java
+index 610dc4d1a20103c836c3461a25decdfb6a236017..0a0924cb343558138b29b1b82079441b49f6b08a 100644
+--- a/src/main/java/sk/upjs/ics/model/SearchResult.java
++++ b/src/main/java/sk/upjs/ics/model/SearchResult.java
+@@ -5,17 +5,23 @@ import sk.upjs.ics.api.JamendoTrack;
+ /** A search row from PostgreSQL or Jamendo. IDs from the two systems are distinct. */
+ public record SearchResult(Long songId, Long jamendoId, JamendoTrack remoteTrack,
+                            String title, String artist, String album,
+-                           Integer durationSeconds, boolean playable) {
++                           Integer durationSeconds, boolean playable, String coverUrl) {
+     public static SearchResult local(Song song, String artist, String album) {
++        return local(song, artist, album, null);
++    }
++
++    public static SearchResult local(Song song, String artist, String album, String albumCover) {
+         return new SearchResult(song.getId(), song.getJamendoId(), null,
+                 song.getTitle(), artist, album, song.getDurationSeconds(),
+-                hasText(song.getAudioUrl()) || hasText(song.getLocalAudioPath()));
++                hasText(song.getAudioUrl()) || hasText(song.getLocalAudioPath()),
++                hasText(song.getCoverUrl()) ? song.getCoverUrl() : albumCover);
+     }
+ 
+     public static SearchResult remote(JamendoTrack track) {
+         return new SearchResult(null, track.id(), track, track.name(),
+                 track.artistName(), track.albumName(),
+-                track.duration() > 0 ? track.duration() : null, hasText(track.audio()));
++                track.duration() > 0 ? track.duration() : null, hasText(track.audio()),
++                hasText(track.image()) ? track.image() : track.albumImage());
+     }
+ 
+     private static boolean hasText(String value) {
+diff --git a/src/main/java/sk/upjs/ics/player/AudioPlayer.java b/src/main/java/sk/upjs/ics/player/AudioPlayer.java
+index efe2b0e72e2abe112c73a7fe6ae1605564092a77..6e3917f7caa784c136ef782a6c9f53934b0bf903 100644
+--- a/src/main/java/sk/upjs/ics/player/AudioPlayer.java
++++ b/src/main/java/sk/upjs/ics/player/AudioPlayer.java
+@@ -1,6 +1,7 @@
+ package sk.upjs.ics.player;
+ 
+ import javafx.application.Platform;
++import javafx.scene.image.Image;
+ import javafx.scene.media.Media;
+ import javafx.scene.media.MediaException;
+ import javafx.scene.media.MediaPlayer;
+@@ -50,6 +51,12 @@ public final class AudioPlayer implements AutoCloseable {
+     public void pause() { requireFxThread(); if (currentPlayer != null) currentPlayer.pause(); }
+     public void resume() { requireFxThread(); if (currentPlayer != null) currentPlayer.play(); }
+     public void stop() { requireFxThread(); disposeCurrentPlayer(); }
++    public Image embeddedCover() {
++        requireFxThread();
++        if (currentPlayer == null) return null;
++        Object cover = currentPlayer.getMedia().getMetadata().get("image");
++        return cover instanceof Image image ? image : null;
++    }
+     public boolean hasTrack() { requireFxThread(); return currentPlayer != null; }
+     public MediaPlayer.Status getStatus() {
+         requireFxThread();
+diff --git a/src/main/java/sk/upjs/ics/player/PlaybackSession.java b/src/main/java/sk/upjs/ics/player/PlaybackSession.java
+index 6481ccebcaa7b51eab85080855615fdfc9580d6a..e7fce1d0c353b6e004b0377e8fbc40f5a52f4c59 100644
+--- a/src/main/java/sk/upjs/ics/player/PlaybackSession.java
++++ b/src/main/java/sk/upjs/ics/player/PlaybackSession.java
+@@ -1,6 +1,7 @@
+ package sk.upjs.ics.player;
+ 
+ import javafx.application.Platform;
++import javafx.scene.image.Image;
+ import javafx.scene.media.MediaPlayer;
+ import sk.upjs.ics.model.SearchResult;
+ import sk.upjs.ics.service.PlaybackService;
+@@ -23,6 +24,7 @@ public final class PlaybackSession implements AutoCloseable {
+         return thread;
+     });
+     private final Consumer<String> status;
++    private final Runnable historyChanged;
+     private Session current;
+     private long request;
+     private boolean loading;
+@@ -41,6 +43,11 @@ public final class PlaybackSession implements AutoCloseable {
+     }
+ 
+     public PlaybackSession(PlaybackService service, Consumer<String> status) {
++        this(service, status, () -> {});
++    }
++
++    public PlaybackSession(PlaybackService service, Consumer<String> status, Runnable historyChanged) {
++        this.historyChanged = historyChanged;
+         this.service = service;
+         this.status = status;
+         player.setErrorHandler(error -> {
+@@ -95,7 +102,10 @@ public final class PlaybackSession implements AutoCloseable {
+         session.started = true;
+         session.lastSavedAt = System.nanoTime();
+         worker.execute(() -> {
+-            try { session.historyId = service.start(session.userId, session.track); }
++            try {
++                session.historyId = service.start(session.userId, session.track);
++                Platform.runLater(() -> { if (!closed) historyChanged.run(); });
++            }
+             catch (RuntimeException error) { reportHistoryError(session, error); }
+         });
+     }
+@@ -164,6 +174,7 @@ public final class PlaybackSession implements AutoCloseable {
+     public boolean isPlaying() { return player.isPlaying(); }
+     public boolean canPause() { return player.hasTrack() && (player.getStatus() == MediaPlayer.Status.PLAYING
+             || player.getStatus() == MediaPlayer.Status.PAUSED); }
++    public Image embeddedCover() { return player.embeddedCover(); }
+     public boolean hasTrack() { return loading || player.hasTrack(); }
+ 
+     @Override public void close() {
+diff --git a/src/main/java/sk/upjs/ics/service/AlbumService.java b/src/main/java/sk/upjs/ics/service/AlbumService.java
+index 71e80d6dfe4dbd0a93d2df66a0d0ffdec8929e26..d0f30b3b9cd7dada1f738333a69fbbfa3ce72e35 100644
+--- a/src/main/java/sk/upjs/ics/service/AlbumService.java
++++ b/src/main/java/sk/upjs/ics/service/AlbumService.java
+@@ -3,6 +3,12 @@ package sk.upjs.ics.service;
+ import sk.upjs.ics.DAO.AlbumDAO;
+ import sk.upjs.ics.Factory;
+ import sk.upjs.ics.model.Album;
++import sk.upjs.ics.model.AlbumMatch;
++import sk.upjs.ics.model.SearchResult;
++import sk.upjs.ics.model.Song;
++import java.io.IOException;
++import java.util.ArrayList;
++import java.util.HashSet;
+ import java.time.LocalDate;
+ import java.util.List;
+ 
+@@ -16,6 +22,52 @@ public class AlbumService {
+     public List<Album> searchAlbums(String title) {
+         return title == null || title.isBlank() ? List.of() : albumDAO.findByTitle(title.trim());
+     }
++    public record Matches(List<AlbumMatch> albums, boolean offline) {}
++
++    public Matches searchCatalog(String title) throws InterruptedException {
++        List<AlbumMatch> matches = new ArrayList<>();
++        var externalIds = new HashSet<Long>();
++        for (Album album : searchAlbums(title)) {
++            var artist = artistService.getArtistById(album.getArtistId());
++            matches.add(new AlbumMatch(album.getId(), album.getJamendoId(), album.getTitle(),
++                    artist == null ? "" : artist.getName()));
++            if (album.getJamendoId() != null) externalIds.add(album.getJamendoId());
++        }
++        try {
++            for (var remote : Factory.INSTANCE.getJamendoClient().searchAlbums(title)) {
++                if (externalIds.add(remote.jamendoId())) matches.add(remote);
++            }
++            return new Matches(matches, false);
++        } catch (IOException | IllegalStateException unavailable) {
++            return new Matches(matches, true);
++        }
++    }
++
++    public SearchService.Results tracks(AlbumMatch album) throws InterruptedException {
++        var songs = Factory.INSTANCE.getSongDAO();
++        var search = Factory.INSTANCE.getSearchService();
++        var tracks = new ArrayList<SearchResult>();
++        var externalIds = new HashSet<Long>();
++        if (album.localId() != null) {
++            for (Song song : songs.findPublicByAlbumId(album.localId())) {
++                tracks.add(search.describe(song));
++                if (song.getJamendoId() != null) externalIds.add(song.getJamendoId());
++            }
++        }
++        if (album.jamendoId() == null) return new SearchService.Results(tracks, false);
++        try {
++            for (var remote : Factory.INSTANCE.getJamendoClient().albumTracks(album.jamendoId())) {
++                if (!externalIds.add(remote.id())) continue;
++                Song saved = songs.findByJamendoId(remote.id());
++                if (saved == null) tracks.add(SearchResult.remote(remote));
++                else if (saved.isPublic()) tracks.add(search.describe(saved));
++            }
++            return new SearchService.Results(tracks, false);
++        } catch (IOException | IllegalStateException unavailable) {
++            return new SearchService.Results(tracks, true);
++        }
++    }
++
+     public Album createAlbum(long userId, long artistId, String title, LocalDate releaseDate, String coverUrl) {
+         artistService.requireManagedArtist(userId, artistId);
+         Album album = new Album();
+diff --git a/src/main/java/sk/upjs/ics/service/ArtistService.java b/src/main/java/sk/upjs/ics/service/ArtistService.java
+index 232cb57d6c2d0f662482ef60d19cebe351b097ab..14d2239a4c452101ec5c4d6ebb6d4049ce029584 100644
+--- a/src/main/java/sk/upjs/ics/service/ArtistService.java
++++ b/src/main/java/sk/upjs/ics/service/ArtistService.java
+@@ -54,6 +54,21 @@ public class ArtistService {
+         artistDAO.update(artist);
+         return artist;
+     }
++    public void deleteArtist(long userId, long artistId) {
++        TransactionTemplate transaction = new TransactionTemplate(
++                new DataSourceTransactionManager(DatabaseConnection.getDataSource()));
++        transaction.executeWithoutResult(status -> {
++            if (!artistDAO.lockManagedArtist(userId, artistId)) {
++                throw new IllegalArgumentException("Artist is not managed by this user.");
++            }
++            SongService songs = Factory.INSTANCE.getSongService();
++            for (var song : songs.getManagedSongs(userId, artistId)) {
++                songs.deleteSong(userId, song.getId());
++            }
++            artistDAO.delete(artistId);
++        });
++    }
++
+     public void addManager(long userId, long artistId, long newManagerId) {
+         requireManagedArtist(userId, artistId);
+         requireMusician(newManagerId);
+diff --git a/src/main/java/sk/upjs/ics/service/PlaybackHistoryService.java b/src/main/java/sk/upjs/ics/service/PlaybackHistoryService.java
+index 26f3c75feb3ccd7ab10ef48951f5fa6e0a6ba8af..918a981be914540fd97893f56d18d8dc3f02ebd3 100644
+--- a/src/main/java/sk/upjs/ics/service/PlaybackHistoryService.java
++++ b/src/main/java/sk/upjs/ics/service/PlaybackHistoryService.java
+@@ -19,6 +19,10 @@ public class PlaybackHistoryService {
+         userService.requireActiveUser(userId);
+         return historyDAO.findByUserId(userId);
+     }
++    public List<Song> recentSongs(long userId, int limit) {
++        userService.requireActiveUser(userId);
++        return historyDAO.recentSongs(userId, limit);
++    }
+     public void updateProgress(long userId, long historyId, int seconds, boolean completed) {
+         PlaybackHistory entry = requireOwnedEntry(userId, historyId);
+         Song song = songService.getSongById(userId, entry.getSongId());
+diff --git a/src/main/java/sk/upjs/ics/service/PlaylistService.java b/src/main/java/sk/upjs/ics/service/PlaylistService.java
+index 3f8a63a68464ea445512a4c8f976f442b43b3eae..34c2d7dc958ae424e9507942ee556e3032fd58d2 100644
+--- a/src/main/java/sk/upjs/ics/service/PlaylistService.java
++++ b/src/main/java/sk/upjs/ics/service/PlaylistService.java
+@@ -19,6 +19,11 @@ public class PlaylistService {
+     public List<Playlist> searchPlaylists(String name) {
+         return name == null || name.isBlank() ? List.of() : playlistDAO.findByName(name.trim());
+     }
++    public List<Playlist> searchOtherPublicPlaylists(long userId, String name) {
++        userService.requireActiveUser(userId);
++        return searchPlaylists(name).stream()
++                .filter(p -> p.isPublic() && p.getUserId() != userId).toList();
++    }
+     public List<Song> getPlaylistSongs(long userId, long playlistId) {
+         userService.requireActiveUser(userId);
+         Playlist playlist = playlistDAO.findById(playlistId);
+diff --git a/src/main/java/sk/upjs/ics/service/SearchService.java b/src/main/java/sk/upjs/ics/service/SearchService.java
+index bc4295247dd5477acb8cc302a112c6c9f0bf51f1..9d58dd6498cfb4334bacccb034d4fdf6c5278c05 100644
+--- a/src/main/java/sk/upjs/ics/service/SearchService.java
++++ b/src/main/java/sk/upjs/ics/service/SearchService.java
+@@ -96,6 +96,6 @@ public class SearchService {
+         Artist artist = artists.findById(song.getArtistId());
+         Album album = song.getAlbumId() == null ? null : albums.findById(song.getAlbumId());
+         return SearchResult.local(song, artist == null ? "Unknown artist" : artist.getName(),
+-                album == null ? null : album.getTitle());
++                album == null ? null : album.getTitle(), album == null ? null : album.getCoverUrl());
+     }
+ }
+diff --git a/src/main/java/sk/upjs/ics/ui/WindowFrame.java b/src/main/java/sk/upjs/ics/ui/WindowFrame.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1dda9f7c86e21969073791db68d36bee91b3eb2d
+--- /dev/null
++++ b/src/main/java/sk/upjs/ics/ui/WindowFrame.java
+@@ -0,0 +1,83 @@
++package sk.upjs.ics.ui;
++
++import javafx.geometry.Pos;
++import javafx.scene.Cursor;
++import javafx.scene.Parent;
++import javafx.scene.Scene;
++import javafx.scene.control.Button;
++import javafx.scene.control.Dialog;
++import javafx.scene.control.Tooltip;
++import javafx.scene.input.MouseButton;
++import javafx.scene.layout.BorderPane;
++import javafx.scene.layout.HBox;
++import javafx.scene.layout.Priority;
++import javafx.scene.layout.Region;
++import javafx.scene.layout.StackPane;
++import javafx.stage.Stage;
++import javafx.stage.StageStyle;
++
++/** Application-owned controls for undecorated stages, shared by every scene. */
++public final class WindowFrame {
++    private WindowFrame() {}
++
++    public static Scene scene(Stage stage, Parent content) {
++        Button minimize = button("−", "window.minimize", () -> stage.setIconified(true));
++        Button maximize = button("□", "window.maximize", () -> stage.setMaximized(!stage.isMaximized()));
++        maximize.visibleProperty().bind(stage.resizableProperty());
++        maximize.managedProperty().bind(maximize.visibleProperty());
++        Button close = button("×", "account.close", stage::close);
++
++        Region drag = new Region();
++        HBox.setHgrow(drag, Priority.ALWAYS);
++        double[] offset = new double[2];
++        drag.setOnMousePressed(e -> {
++            offset[0] = e.getScreenX() - stage.getX();
++            offset[1] = e.getScreenY() - stage.getY();
++        });
++        drag.setOnMouseDragged(e -> {
++            if (e.isPrimaryButtonDown() && !stage.isMaximized()) {
++                stage.setX(e.getScreenX() - offset[0]);
++                stage.setY(e.getScreenY() - offset[1]);
++            }
++        });
++        drag.setOnMouseClicked(e -> {
++            if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && stage.isResizable())
++                stage.setMaximized(!stage.isMaximized());
++        });
++
++        HBox bar = new HBox(drag, minimize, maximize, close);
++        bar.getStyleClass().add("window-bar");
++        BorderPane frame = new BorderPane(content);
++        frame.setTop(bar);
++        Region grip = new Region();
++        grip.setMaxSize(14, 14);
++        grip.setPrefSize(14, 14);
++        grip.setCursor(Cursor.SE_RESIZE);
++        grip.visibleProperty().bind(stage.resizableProperty().and(stage.maximizedProperty().not()));
++        StackPane.setAlignment(grip, Pos.BOTTOM_RIGHT);
++        double[] edge = new double[2];
++        grip.setOnMousePressed(e -> {
++            edge[0] = stage.getWidth() - e.getScreenX();
++            edge[1] = stage.getHeight() - e.getScreenY();
++        });
++        grip.setOnMouseDragged(e -> {
++            stage.setWidth(Math.max(frame.minWidth(-1), e.getScreenX() + edge[0]));
++            stage.setHeight(Math.max(frame.minHeight(-1), e.getScreenY() + edge[1]));
++        });
++        return ThemeManager.createScene(new StackPane(frame, grip));
++    }
++
++    private static Button button(String symbol, String key, Runnable action) {
++        Button button = new Button(symbol);
++        String label = LanguageManager.text(key);
++        button.setAccessibleText(label);
++        button.setTooltip(new Tooltip(label));
++        button.setOnAction(e -> action.run());
++        return button;
++    }
++
++    public static void style(Dialog<?> dialog) {
++        dialog.initStyle(StageStyle.UNDECORATED);
++        ThemeManager.apply(dialog.getDialogPane());
++    }
++}
+diff --git a/src/main/resources/sk/upjs/ics/ArtistManagement.fxml b/src/main/resources/sk/upjs/ics/ArtistManagement.fxml
+index 3080c0e36aa60a58ee8e4b45f8c6b9f47f641979..8df1c7a844716e04a78dd0a705e129f806919d2e 100644
+--- a/src/main/resources/sk/upjs/ics/ArtistManagement.fxml
++++ b/src/main/resources/sk/upjs/ics/ArtistManagement.fxml
+@@ -13,6 +13,7 @@
+ 
+     <!-- LEFT: Artist management -->
+     <left>
++        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="276">
+         <VBox spacing="14.0"
+               prefWidth="260.0"
+               minWidth="260.0"
+@@ -92,6 +93,9 @@
+                            -fx-background-radius: 8px;
+                            -fx-cursor: hand;"/>
+ 
++            <Button fx:id="deleteArtistButton" text="%artist.delete" onAction="#handleDeleteArtist"
++                    maxWidth="Infinity" style="-fx-background-color: -music-danger-bg; -fx-text-fill: -music-danger;"/>
++
+             <Button fx:id="cancelEditArtistButton"
+                     onAction="#handleCancelEditArtist"
+                     text="%common.cancel"
+@@ -105,6 +109,7 @@
+                            -fx-cursor: hand;"/>
+ 
+         </VBox>
++        </ScrollPane>
+     </left>
+ 
+     <!-- RIGHT: Albums and managers -->
+diff --git a/src/main/resources/sk/upjs/ics/Main.fxml b/src/main/resources/sk/upjs/ics/Main.fxml
+index 5bfb1751d7115c0da9cccd3037a9f02ea88f8c6c..10027978226dee83ba910f20ec97865fb8f699d1 100644
+--- a/src/main/resources/sk/upjs/ics/Main.fxml
++++ b/src/main/resources/sk/upjs/ics/Main.fxml
+@@ -6,6 +6,7 @@
+ <?import javafx.scene.control.Label?>
+ <?import javafx.scene.control.ScrollPane?>
+ <?import javafx.scene.control.TextField?>
++<?import javafx.scene.image.ImageView?>
+ <?import javafx.scene.layout.BorderPane?>
+ <?import javafx.scene.layout.HBox?>
+ <?import javafx.scene.layout.Region?>
+@@ -29,7 +30,9 @@
+             </VBox>
+             <VBox spacing="12.0">
+                 <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px; -fx-font-weight: bold;" text="%main.collection" />
+-                <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px; -fx-padding: 0 4;" text="%main.playlists.empty" wrapText="true" />
++                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" maxHeight="240">
++                    <content><VBox fx:id="collectionItems" spacing="5"/></content>
++                </ScrollPane>
+             </VBox>
+             <Region VBox.vgrow="ALWAYS" />
+             <ComboBox fx:id="languageBox" onAction="#handleLanguageChanged" maxWidth="Infinity" />
+@@ -95,7 +98,7 @@
+                             <Insets bottom="22.0" left="22.0" right="22.0" top="22.0" />
+                         </padding>
+                         <Label style="-fx-text-fill: -music-text; -fx-font-size: 18px; -fx-font-weight: bold;" text="%main.library.title" />
+-                        <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px;" text="%main.library.description" wrapText="true" />
++                        <VBox fx:id="libraryItems" spacing="6"/>
+                     </VBox>
+ 
+                     <HBox spacing="16.0">
+@@ -104,14 +107,14 @@
+                                 <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+                             </padding>
+                             <Label style="-fx-text-fill: -music-text; -fx-font-size: 16px; -fx-font-weight: bold;" text="%main.discover.title" />
+-                            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px;" text="%main.discover.description" wrapText="true" />
++                            <VBox fx:id="discoverItems" spacing="6"/>
+                         </VBox>
+                         <VBox spacing="10.0" style="-fx-background-color: -music-surface; -fx-background-radius: 14; -fx-border-color: -music-border; -fx-border-radius: 14;" HBox.hgrow="ALWAYS">
+                             <padding>
+                                 <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+                             </padding>
+                             <Label style="-fx-text-fill: -music-text; -fx-font-size: 16px; -fx-font-weight: bold;" text="%main.recent.title" />
+-                            <Label style="-fx-text-fill: -music-muted; -fx-font-size: 13px;" text="%main.recent.description" wrapText="true" />
++                            <VBox fx:id="recentItems" spacing="6"/>
+                         </VBox>
+                     </HBox>
+                     </VBox>
+@@ -125,6 +128,11 @@
+             <padding>
+                 <Insets bottom="14.0" left="24.0" right="24.0" top="14.0" />
+             </padding>
++            <StackPane minWidth="54" prefWidth="54" maxWidth="54" minHeight="54" prefHeight="54" maxHeight="54"
++                       style="-fx-background-color: -music-accent-soft; -fx-background-radius: 6;">
++                <Label text="♫" style="-fx-text-fill: -music-brand; -fx-font-size: 23px;"/>
++                <ImageView fx:id="trackCover" fitWidth="54" fitHeight="54" preserveRatio="true" smooth="true"/>
++            </StackPane>
+             <VBox spacing="4.0">
+                 <Label fx:id="currentTrackTitleLabel" style="-fx-text-fill: -music-text; -fx-font-size: 13px; -fx-font-weight: bold;" text="%player.empty" />
+                 <Label fx:id="currentTrackArtistLabel" style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%player.choose" />
+diff --git a/src/main/resources/sk/upjs/ics/Playlist.fxml b/src/main/resources/sk/upjs/ics/Playlist.fxml
+index 0bc2259519081a41c83297f22c402de2c6a2aa97..0a5b3ac87babc3463f9885dea12d995dbedc6fa4 100644
+--- a/src/main/resources/sk/upjs/ics/Playlist.fxml
++++ b/src/main/resources/sk/upjs/ics/Playlist.fxml
+@@ -83,6 +83,7 @@
+                 </HBox>
+                 <Label style="-fx-text-fill: -music-text; -fx-font-size: 16px; -fx-font-weight: bold;"
+                        text="%playlist.songs"/>
++                <Button fx:id="playButton" onAction="#handlePlaySong" text="%search.play"/>
+                 <ListView fx:id="songListView" VBox.vgrow="ALWAYS"
+                           style="-fx-background-color: -music-background; -fx-control-inner-background: -music-background; -fx-background-radius: 8;"/>
+                 <Label fx:id="songsEmptyLabel" style="-fx-text-fill: -music-muted; -fx-font-size: 12px;"
+diff --git a/src/main/resources/sk/upjs/ics/Search.fxml b/src/main/resources/sk/upjs/ics/Search.fxml
+index d9f701dae4bca8af691758f7d55cc8efe0a874d0..9fe9a286be2e59a27c316adf46871c8fd17932d1 100644
+--- a/src/main/resources/sk/upjs/ics/Search.fxml
++++ b/src/main/resources/sk/upjs/ics/Search.fxml
+@@ -28,7 +28,11 @@
+                     <Font name="System Bold" size="26.0"/>
+                 </font>
+             </Label>
+-            <FlowPane hgap="12.0" vgap="8.0" alignment="CENTER_LEFT">
++            <FlowPane hgap="12" alignment="CENTER_LEFT">
++                <ComboBox fx:id="categoryBox"/>
++                <Button fx:id="backButton" text="%playlist.back" onAction="#handleBack" visible="false" managed="false"/>
++            </FlowPane>
++            <FlowPane fx:id="trackFilters" hgap="12.0" vgap="8.0" alignment="CENTER_LEFT">
+                 <VBox spacing="4.0">
+                     <Label fx:id="genreLabel" style="-fx-text-fill: -music-muted; -fx-font-size: 12px;"/>
+                     <ComboBox fx:id="genreBox" prefWidth="175.0" onAction="#handleFilterChanged"/>
+diff --git a/src/main/resources/sk/upjs/ics/Userinfo.fxml b/src/main/resources/sk/upjs/ics/Userinfo.fxml
+index 2f9605cd7e0cf4bdb6a4a1fa39eba57eb9adaccd..0cccdbdba143483620d14ee8c0cc329d2d5ddb6e 100644
+--- a/src/main/resources/sk/upjs/ics/Userinfo.fxml
++++ b/src/main/resources/sk/upjs/ics/Userinfo.fxml
+@@ -40,6 +40,10 @@
+                    text="%account.notProvided" wrapText="true"/>
+         </VBox>
+         <HBox spacing="40.0">
++            <VBox spacing="4.0">
++                <Label text="%account.userId" style="-fx-text-fill: -music-muted; -fx-font-size: 11px;"/>
++                <Label fx:id="userIdLabel"/>
++            </VBox>
+             <VBox spacing="4.0">
+                 <Label style="-fx-text-fill: -music-muted; -fx-font-size: 11px;" text="%account.role"/>
+                 <Label fx:id="roleLabel" style="-fx-text-fill: -music-accent-text; -fx-font-size: 13px;"
+diff --git a/src/main/resources/sk/upjs/ics/messages.properties b/src/main/resources/sk/upjs/ics/messages.properties
+index 7e76a0318b407e6ae40feee5768fe43fccc194fc..8e81d54a7bca0c668a201daa85aecbe1facbeb59 100644
+--- a/src/main/resources/sk/upjs/ics/messages.properties
++++ b/src/main/resources/sk/upjs/ics/messages.properties
+@@ -176,3 +176,18 @@ album.releaseDate=Release date (YYYY-MM-DD)
+ album.coverUrl=Cover URL
+ album.save=Save album
+ album.delete=Delete album
++
++window.minimize=Minimize
++window.maximize=Maximize / restore
++account.userId=USER ID
++artist.delete=Delete artist
++artist.confirmDelete=Delete artist “{0}”?
++artist.deleteWarning=This permanently deletes the artist, their albums and songs for all users.
++artist.deleted=Artist deleted.
++home.loading=Loading…
++home.failed=Could not load this section.
++home.noDiscover=No tracks available yet.
++home.noHistory=Play a track to start your history.
++search.publicPlaylists=Public playlists
++search.collectionPrompt=Enter a name in the search bar.
++search.matches=Results: {0}
+diff --git a/src/main/resources/sk/upjs/ics/messages_sk.properties b/src/main/resources/sk/upjs/ics/messages_sk.properties
+index 6f5f349082ec4f90382ce69368e657c74c8f676c..2f5c0b8277c9a79ea120591edac9418f2629fe56 100644
+--- a/src/main/resources/sk/upjs/ics/messages_sk.properties
++++ b/src/main/resources/sk/upjs/ics/messages_sk.properties
+@@ -176,3 +176,18 @@ album.releaseDate=D\u00E1tum vydania (RRRR-MM-DD)
+ album.coverUrl=URL obalu
+ album.save=Ulo\u017Ei\u0165 album
+ album.delete=Vymaza\u0165 album
++
++window.minimize=Minimalizovať
++window.maximize=Maximalizovať / obnoviť
++account.userId=ID POUŽÍVATEĽA
++artist.delete=Odstrániť interpreta
++artist.confirmDelete=Odstrániť interpreta „{0}“?
++artist.deleteWarning=Interpret, jeho albumy a skladby sa natrvalo odstránia pre všetkých používateľov.
++artist.deleted=Interpret bol odstránený.
++home.loading=Načítava sa…
++home.failed=Sekciu sa nepodarilo načítať.
++home.noDiscover=Zatiaľ nie sú dostupné žiadne skladby.
++home.noHistory=Prehraj skladbu a zobrazí sa tu.
++search.publicPlaylists=Verejné playlisty
++search.collectionPrompt=Zadaj názov do vyhľadávania.
++search.matches=Počet výsledkov: {0}
+diff --git a/src/main/resources/sk/upjs/ics/messages_uk.properties b/src/main/resources/sk/upjs/ics/messages_uk.properties
+index ad5d53f08b58270c9cac0a738cf9abfe19720a41..11a3a3129f5db75b2500bf69c28ffa53e27cbd8a 100644
+--- a/src/main/resources/sk/upjs/ics/messages_uk.properties
++++ b/src/main/resources/sk/upjs/ics/messages_uk.properties
+@@ -176,3 +176,18 @@ album.releaseDate=\u0414\u0430\u0442\u0430 \u0432\u0438\u043F\u0443\u0441\u043A\
+ album.coverUrl=URL \u043E\u0431\u043A\u043B\u0430\u0434\u0438\u043D\u043A\u0438
+ album.save=\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438 \u0430\u043B\u044C\u0431\u043E\u043C
+ album.delete=\u0412\u0438\u0434\u0430\u043B\u0438\u0442\u0438 \u0430\u043B\u044C\u0431\u043E\u043C
++
++window.minimize=Згорнути
++window.maximize=Розгорнути / відновити
++account.userId=ID КОРИСТУВАЧА
++artist.delete=Видалити виконавця
++artist.confirmDelete=Видалити виконавця «{0}»?
++artist.deleteWarning=Виконавця, його альбоми та пісні буде назавжди видалено для всіх користувачів.
++artist.deleted=Виконавця видалено.
++home.loading=Завантаження…
++home.failed=Не вдалося завантажити цей розділ.
++home.noDiscover=Поки немає доступних пісень.
++home.noHistory=Увімкни пісню, і вона з’явиться тут.
++search.publicPlaylists=Публічні плейлісти
++search.collectionPrompt=Введи назву в полі пошуку.
++search.matches=Кількість результатів: {0}
+diff --git a/src/main/resources/sk/upjs/ics/theme.css b/src/main/resources/sk/upjs/ics/theme.css
+index 1271ade2704a9409b8cf5ed29feb62fd705f1b86..2d9dc7c676092d2437837b3d61528ea98be7df5d 100644
+--- a/src/main/resources/sk/upjs/ics/theme.css
++++ b/src/main/resources/sk/upjs/ics/theme.css
+@@ -64,3 +64,15 @@
+ .music-theme.dialog-pane > .header-panel { -fx-background-color: -music-background; }
+ .music-theme.dialog-pane .button { -fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; }
+ .music-theme.dialog-pane .button:default { -fx-background-color: -music-accent; -fx-text-fill: -music-on-accent; }
++
++.window-bar { -fx-background-color: -music-surface; }
++.window-bar .button {
++    -fx-background-color: transparent; -fx-text-fill: -music-secondary;
++    -fx-background-radius: 0; -fx-pref-width: 42; -fx-pref-height: 28;
++}
++.window-bar .button:hover { -fx-background-color: -music-accent-soft; }
++.home-entry {
++    -fx-background-color: -music-input; -fx-text-fill: -music-text;
++    -fx-alignment: center-left; -fx-cursor: hand; -fx-padding: 7 10;
++}
++.home-entry:hover { -fx-background-color: -music-accent-soft; }
+diff --git a/src/test/java/sk/upjs/ics/api/JamendoClientTest.java b/src/test/java/sk/upjs/ics/api/JamendoClientTest.java
+index 99e8a0a5d9667103b94974a180c326408c67ed7c..5b52af7a53f1b90e72063c52fd0851acbe01c524 100644
+--- a/src/test/java/sk/upjs/ics/api/JamendoClientTest.java
++++ b/src/test/java/sk/upjs/ics/api/JamendoClientTest.java
+@@ -4,7 +4,7 @@ import com.sun.net.httpserver.HttpServer;
+ import org.junit.jupiter.api.AfterEach;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+-import sk.upjs.ics.DAO.JamendoDAO;
++import sk.upjs.ics.model.AlbumMatch;
+ 
+ import java.io.IOException;
+ import java.net.InetSocketAddress;
+@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
+ 
+ class JamendoClientTest {
+     private HttpServer server;
+-    private JamendoDAO dao;
++    private JamendoClient dao;
+     private final AtomicReference<String> requestQuery = new AtomicReference<>();
+ 
+     @BeforeEach
+@@ -33,7 +33,12 @@ class JamendoClientTest {
+     }
+ 
+     private void respond(int status, String body) {
+-        server.createContext("/tracks/", exchange -> {
++        addResponse("/tracks/", status, body);
++        server.start();
++    }
++
++    private void addResponse(String path, int status, String body) {
++        server.createContext(path, exchange -> {
+             requestQuery.set(exchange.getRequestURI().getRawQuery());
+             byte[] data = body.getBytes(StandardCharsets.UTF_8);
+             try (exchange) {
+@@ -42,7 +47,21 @@ class JamendoClientTest {
+                 exchange.getResponseBody().write(data);
+             }
+         });
+-        server.start();
++    }
++
++    @Test
++    void searchesAlbumNamesAndOpensTracksById() throws Exception {
++        addResponse("/albums/", 200, """
++                {"headers":{"code":0},"results":[{"id":"52","name":"My LP","artist_name":"Band"}]}
++                """);
++        respond(200, """
++                {"headers":{"code":0},"results":[{"id":"7","album_id":"52","name":"Opening"}]}
++                """);
++        AlbumMatch album = dao.searchAlbums("my lp").getFirst();
++        assertEquals("Band", album.artist());
++        assertTrue(requestQuery.get().contains("namesearch=my+lp"));
++        assertEquals("Opening", dao.albumTracks(album.jamendoId()).getFirst().name());
++        assertTrue(requestQuery.get().contains("album_id=52"));
+     }
+ 
+     @Test
+diff --git a/src/test/java/sk/upjs/ics/service/ArtistServiceTest.java b/src/test/java/sk/upjs/ics/service/ArtistServiceTest.java
+index 23024b42765f8b4cb723d1bcd8c4161d9d7e87b3..981d31f0d6a8806f128adb066de1fe71bdae4be2 100644
+--- a/src/test/java/sk/upjs/ics/service/ArtistServiceTest.java
++++ b/src/test/java/sk/upjs/ics/service/ArtistServiceTest.java
+@@ -32,4 +32,20 @@ class ArtistServiceTest extends ServiceTestBase {
+         assertFalse(service.managesArtist(manager.getId(), second.getId()));
+         assertEquals(1, service.getManagedArtists(manager.getId()).size());
+     }
++
++    @Test
++    void deleteRequiresManagementAndRemovesTheCatalog() {
++        var owner = newMusician();
++        var other = newMusician();
++        var artist = newArtist(owner);
++        var song = newSong(owner, artist, true);
++        var album = factory.getAlbumService().createAlbum(owner.getId(), artist.getId(), "Album", null, null);
++        var service = factory.getArtistService();
++        assertThrows(IllegalArgumentException.class, () -> service.deleteArtist(other.getId(), artist.getId()));
++        assertNotNull(factory.getSongDAO().findById(song.getId()));
++        service.deleteArtist(owner.getId(), artist.getId());
++        assertNull(service.getArtistById(artist.getId()));
++        assertNull(factory.getAlbumDAO().findById(album.getId()));
++        assertNull(factory.getSongDAO().findById(song.getId()));
++    }
+ }
+diff --git a/src/test/java/sk/upjs/ics/service/PlaybackHistoryServiceTest.java b/src/test/java/sk/upjs/ics/service/PlaybackHistoryServiceTest.java
+index 21df8aa08df23ca74849293494533e43c75817c1..5b328c00a26fb3da2cee9d353eda41b60b248cf4 100644
+--- a/src/test/java/sk/upjs/ics/service/PlaybackHistoryServiceTest.java
++++ b/src/test/java/sk/upjs/ics/service/PlaybackHistoryServiceTest.java
+@@ -22,4 +22,21 @@ class PlaybackHistoryServiceTest extends ServiceTestBase {
+         service.clearHistory(listener.getId());
+         assertTrue(service.getHistory(listener.getId()).isEmpty());
+     }
++
++    @Test
++    void recentTracksAreDistinctOrderedAndVisible() {
++        var owner = newMusician();
++        var listener = newUser();
++        var artist = newArtist(owner);
++        var first = newSong(owner, artist, true);
++        var second = newSong(owner, artist, true);
++        var hidden = newSong(owner, artist, true);
++        var history = factory.getPlaybackHistoryService();
++        for (Song song : java.util.List.of(first, second, first, hidden))
++            history.startPlayback(listener.getId(), song.getId());
++        factory.getSongService().updateSong(owner.getId(), hidden.getId(), hidden.getTitle(), null, null, null, false);
++        assertEquals(java.util.List.of(first.getId(), second.getId()),
++                history.recentSongs(listener.getId(), 5).stream().map(Song::getId).toList());
++        assertTrue(history.recentSongs(owner.getId(), 5).isEmpty());
++    }
+ }
+diff --git a/src/test/java/sk/upjs/ics/service/PlaylistServiceTest.java b/src/test/java/sk/upjs/ics/service/PlaylistServiceTest.java
+index 412d95e26e59e4d6915da172580aa645a3595299..b50c5f9fcdee03d7fd9c74b9c5e692e04bcd28bb 100644
+--- a/src/test/java/sk/upjs/ics/service/PlaylistServiceTest.java
++++ b/src/test/java/sk/upjs/ics/service/PlaylistServiceTest.java
+@@ -16,6 +16,8 @@ class PlaylistServiceTest extends ServiceTestBase {
+         assertThrows(IllegalArgumentException.class, () -> service.updatePlaylist(other.getId(), playlist.getId(), "No", true));
+         service.updatePlaylist(owner.getId(), playlist.getId(), playlist.getName(), true);
+         assertTrue(service.getPlaylistSongs(other.getId(), playlist.getId()).isEmpty());
++        assertEquals(1, service.searchOtherPublicPlaylists(other.getId(), playlist.getName()).size());
++        assertTrue(service.searchOtherPublicPlaylists(owner.getId(), playlist.getName()).isEmpty());
+         assertTrue(service.searchPlaylists(playlist.getName()).stream().anyMatch(p -> p.getId().equals(playlist.getId())));
+     }
+     @Test

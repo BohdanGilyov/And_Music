@@ -4,8 +4,9 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import java.io.IOException;
-import sk.upjs.ics.ui.ThemeManager;
+import sk.upjs.ics.ui.WindowFrame;
 
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -25,6 +26,7 @@ public class ArtistManagementController {
     @FXML private ListView<Artist> artistListView;
     @FXML private TextField newArtistNameField;
     @FXML private TextArea newArtistDescriptionArea;
+    @FXML private Button deleteArtistButton;
     @FXML private Button saveArtistButton;
     @FXML private TextField managerIdField;
     @FXML private Button addManagerButton;
@@ -61,6 +63,8 @@ public class ArtistManagementController {
                 .addListener((obs, oldArtist, artist) -> showArtist(artist));
         albumListView.getSelectionModel().selectedItemProperty()
                 .addListener((obs, oldAlbum, album) -> showAlbum(album));
+        deleteArtistButton.visibleProperty().bind(saveArtistButton.visibleProperty());
+        deleteArtistButton.managedProperty().bind(deleteArtistButton.visibleProperty());
         showCreateForm();
     }
 
@@ -175,6 +179,24 @@ public class ArtistManagementController {
         } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
     }
 
+    @FXML private void handleDeleteArtist() {
+        Artist artist = artistListView.getSelectionModel().getSelectedItem();
+        if (artist == null) return;
+        Alert dialog = new Alert(Alert.AlertType.CONFIRMATION);
+        WindowFrame.style(dialog);
+        LanguageManager.localizeAlertButtons(dialog);
+        dialog.initOwner(artistListView.getScene().getWindow());
+        dialog.setHeaderText(LanguageManager.text("artist.confirmDelete", artist.getName()));
+        dialog.setContentText(LanguageManager.text("artist.deleteWarning"));
+        if (dialog.showAndWait().map(ButtonType::getButtonData).orElse(ButtonBar.ButtonData.CANCEL_CLOSE)
+                != ButtonBar.ButtonData.OK_DONE) return;
+        try {
+            artistService.deleteArtist(user.getId(), artist.getId());
+            loadArtists();
+            statusLabel.setText(LanguageManager.text("artist.deleted"));
+        } catch (RuntimeException e) { statusLabel.setText(e.getMessage()); }
+    }
+
     @FXML private void handleAddManager() {
         Artist selected = artistListView.getSelectionModel().getSelectedItem();
         if (selected == null) return;
@@ -244,9 +266,9 @@ public class ArtistManagementController {
             SongManagementController controller = loader.getController();
             controller.setUser(user);
 
-            Stage stage = new Stage();
+            Stage stage = new Stage(StageStyle.UNDECORATED);
             stage.setTitle("Your songs - &Music");
-            stage.setScene(ThemeManager.createScene(view));
+            stage.setScene(WindowFrame.scene(stage, view));
             stage.initOwner(artistListView.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
             stage.show();
