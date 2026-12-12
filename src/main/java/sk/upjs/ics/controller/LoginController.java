@@ -14,7 +14,6 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.ui.LanguageManager;
@@ -114,15 +113,16 @@ public class LoginController {
             return;
         }
 
-        User user;
         try {
-            user = Factory.INSTANCE.getRegisterService().authenticate(usernameOrEmail, password);
-        } catch (RuntimeException e) {
-            LOG.log(Level.WARNING, "Could not authenticate: " + e.getClass().getSimpleName());
+            User user = Factory.INSTANCE.getRegisterService().authenticate(usernameOrEmail, password);
+            openMain(user);
+        } catch (RuntimeException error) {
+            LOG.log(Level.WARNING, "Could not authenticate: " + error.getClass().getSimpleName());
             errorLabel.setText(LanguageManager.text("database.unavailable"));
-            return;
         }
+    }
 
+    private void openMain(User user) {
         try {
             if (user == null) {
                 errorLabel.setText(LanguageManager.text("login.error.invalid"));

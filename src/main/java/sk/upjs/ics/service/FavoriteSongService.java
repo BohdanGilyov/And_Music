@@ -12,8 +12,7 @@ public class FavoriteSongService {
 
     public List<Song> getFavorites(long userId) {
         userService.requireActiveUser(userId);
-        return favoriteDAO.findByUserId(userId).stream()
-                .filter(song -> songService.canAccessSong(userId, song)).toList();
+        return favoriteDAO.findVisibleByUserId(userId);
     }
     public boolean isFavorite(long userId, long songId) {
         songService.getSongById(userId, songId);

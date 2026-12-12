@@ -19,6 +19,18 @@ public class PostgresFavoriteSongDAO implements FavoriteSongDAO {
     }
 
     @Override
+    public List<Song> findVisibleByUserId(long userId) {
+        return jdbcTemplate.query("""
+                SELECT s.* FROM songs s JOIN favorite_songs f ON f.song_id = s.id
+                WHERE f.user_id = ? AND (s.is_public OR EXISTS (
+                    SELECT 1 FROM user_artists ua JOIN users u ON u.id = ua.user_id
+                    WHERE ua.artist_id = s.artist_id AND u.id = f.user_id AND u.active AND u.role <> 'LISTENER'
+                ))
+                ORDER BY f.added_at DESC, f.song_id DESC
+                """, PostgresSongDAO::mapSong, userId);
+    }
+
+    @Override
     public boolean isFavorite(long userId, long songId) {
         return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM favorite_songs WHERE user_id = ? AND song_id = ?)

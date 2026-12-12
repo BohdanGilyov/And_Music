@@ -9,6 +9,7 @@ import sk.upjs.ics.model.User;
 import java.util.regex.Pattern;
 
 public class RegisterService {
+    public static final int MAX_USERNAME_LENGTH = 50;
     private static final String EMAIL_ATOM = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
     private static final String DOMAIN_LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
     private static final Pattern EMAIL = Pattern.compile(
@@ -59,6 +60,9 @@ public class RegisterService {
             }
 
             username = username.trim();
+            if (username.codePointCount(0, username.length()) > MAX_USERNAME_LENGTH) {
+                throw new IllegalArgumentException("Username is too long.");
+            }
             email = email.trim();
             if (email.length() > 255 || email.indexOf('@') > 64 || !EMAIL.matcher(email).matches()) {
                 throw new IllegalArgumentException("Invalid email address.");

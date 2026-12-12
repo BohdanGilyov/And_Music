@@ -1,6 +1,7 @@
 package sk.upjs.ics.DAO;
 
 import sk.upjs.ics.model.Album;
+import sk.upjs.ics.model.AlbumMatch;
 import java.util.List;
 
 public interface AlbumDAO {
@@ -14,6 +15,8 @@ public interface AlbumDAO {
     List<Album> findByArtistId(long artistId);
 
     List<Album> findByTitle(String title);
+
+    List<AlbumMatch> searchCatalog(String title);
 
     void create(Album album);
 

@@ -21,4 +21,18 @@ class FavoriteSongServiceTest extends ServiceTestBase {
         service.removeFavorite(listener.getId(), song.getId());
         assertFalse(factory.getFavoriteSongDAO().isFavorite(listener.getId(), song.getId()));
     }
+
+    @Test void hiddenFavoriteRemainsVisibleOnlyToManager() {
+        var owner = newMusician();
+        var listener = newUser();
+        var artist = newArtist(owner);
+        var song = newSong(owner, artist, true);
+        var favorites = factory.getFavoriteSongService();
+        favorites.addFavorite(listener.getId(), song.getId());
+        favorites.addFavorite(owner.getId(), song.getId());
+        song.setPublic(false);
+        factory.getSongDAO().update(song);
+        assertTrue(favorites.getFavorites(listener.getId()).isEmpty());
+        assertEquals(song.getId(), favorites.getFavorites(owner.getId()).getFirst().getId());
+    }
 }

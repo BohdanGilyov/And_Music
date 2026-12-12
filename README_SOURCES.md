@@ -1,12 +1,12 @@
 # &Music – Použité knižnice a externé zdroje
 
-Prehľad priamych závislostí, nástrojov a externých služieb projektu PAZ1c. Verzie sú prevzaté z `pom.xml` v revízii [`6df3a17`](https://github.com/BohdanGilyov/And_Music/commit/6df3a176f1589fb897d08ce9c815de19822023dc). Odkazy vedú na oficiálne stránky projektov alebo ich dokumentáciu. Uvedené sú konkrétne súbory s priamym použitím alebo konfiguráciou; pri rozsiahlych testovacích vrstvách sú uvedené príklady.
+Prehľad priamych závislostí, nástrojov a externých služieb projektu PAZ1c. Verzie zodpovedajú aktuálnemu súboru [pom.xml](pom.xml). Odkazy vedú na oficiálne stránky projektov alebo ich dokumentáciu. Uvedené sú konkrétne súbory s priamym použitím alebo konfiguráciou; pri rozsiahlych testovacích vrstvách sú uvedené príklady.
 
 ## 1. Knižnice deklarované v Maven
 
-### OpenJFX – JavaFX Controls 21.0.8 (`org.openjfx:javafx-controls`)
+### OpenJFX – JavaFX Controls 23.0.2 (`org.openjfx:javafx-controls`)
 
-- Zdroj: https://openjfx.io/javadoc/21/javafx.controls/module-summary.html
+- Zdroj: https://openjfx.io/javadoc/23/javafx.controls/module-summary.html
 - Použitie: Grafické rozhranie, ovládacie prvky, zoznamy, dialógy a tlačidlá.
 - Súbory:
   - [`src/main/java/sk/upjs/ics/controller/ArtistManagementController.java`](src/main/java/sk/upjs/ics/controller/ArtistManagementController.java)
@@ -22,12 +22,11 @@ Prehľad priamych závislostí, nástrojov a externých služieb projektu PAZ1c.
   - [`src/main/java/sk/upjs/ics/ui/Icons.java`](src/main/java/sk/upjs/ics/ui/Icons.java)
   - [`src/main/java/sk/upjs/ics/ui/LanguageManager.java`](src/main/java/sk/upjs/ics/ui/LanguageManager.java)
   - [`src/main/java/sk/upjs/ics/ui/ThemeManager.java`](src/main/java/sk/upjs/ics/ui/ThemeManager.java)
-  - [`src/main/java/sk/upjs/ics/ui/UiTask.java`](src/main/java/sk/upjs/ics/ui/UiTask.java)
   - [`src/main/java/sk/upjs/ics/ui/WindowFrame.java`](src/main/java/sk/upjs/ics/ui/WindowFrame.java)
 
-### OpenJFX – JavaFX FXML 21.0.8 (`org.openjfx:javafx-fxml`)
+### OpenJFX – JavaFX FXML 23.0.2 (`org.openjfx:javafx-fxml`)
 
-- Zdroj: https://openjfx.io/javadoc/21/javafx.fxml/module-summary.html
+- Zdroj: https://openjfx.io/javadoc/23/javafx.fxml/module-summary.html
 - Použitie: Načítanie FXML, prepojenie rozhrania s kontrolérmi prostredníctvom `FXMLLoader` a `@FXML`.
 - Súbory:
   - [`src/main/java/sk/upjs/ics/MusicApp.java`](src/main/java/sk/upjs/ics/MusicApp.java)
@@ -52,13 +51,19 @@ Prehľad priamych závislostí, nástrojov a externých služieb projektu PAZ1c.
   - [`src/main/resources/sk/upjs/ics/SongManagement.fxml`](src/main/resources/sk/upjs/ics/SongManagement.fxml)
   - [`src/main/resources/sk/upjs/ics/Userinfo.fxml`](src/main/resources/sk/upjs/ics/Userinfo.fxml)
 
-### OpenJFX – JavaFX Media 21.0.8 (`org.openjfx:javafx-media`)
+### OpenJFX – JavaFX Media 23.0.2 (`org.openjfx:javafx-media`)
 
-- Zdroj: https://openjfx.io/javadoc/21/javafx.media/module-summary.html
+- Zdroj: https://openjfx.io/javadoc/23/javafx.media/module-summary.html
 - Použitie: Prehrávanie lokálnych a vzdialených zvukových súborov pomocou `Media` a `MediaPlayer`.
 - Súbory:
   - [`src/main/java/sk/upjs/ics/player/AudioPlayer.java`](src/main/java/sk/upjs/ics/player/AudioPlayer.java)
   - [`src/main/java/sk/upjs/ics/player/PlaybackSession.java`](src/main/java/sk/upjs/ics/player/PlaybackSession.java)
+
+### dotenv-java 3.2.0 (`io.github.cdimascio:dotenv-java`)
+
+- Zdroj [dotenv-java](https://github.com/cdimascio/dotenv-java)
+- Aplikácia číta lokálne nastavenia pripojenia k PostgreSQL. Premenné prostredia majú prednosť.
+- Použitie v [DatabaseConnection.java](src/main/java/sk/upjs/ics/DatabaseConnection.java)
 
 ### PostgreSQL JDBC 42.7.5 (`org.postgresql:postgresql`)
 

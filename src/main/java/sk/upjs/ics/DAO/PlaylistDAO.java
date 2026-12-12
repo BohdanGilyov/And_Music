@@ -18,7 +18,8 @@ public interface PlaylistDAO {
 
     // Пісні у плейлисті
     List<Song> findSongs(long playlistId);
-    void addSong(long playlistId, long songId);
+    List<Song> findVisibleSongs(long playlistId, long viewerId);
+    boolean addSong(long playlistId, long songId);
     void removeSong(long playlistId, long songId);
 
 

@@ -1,5 +1,6 @@
 package sk.upjs.ics.controller;
 
+import sk.upjs.ics.ui.UiText;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.stage.Modality;
@@ -70,22 +71,28 @@ public class ArtistManagementController {
 
     public void setUser(User user) {
         this.user = user;
-        loadArtists();
+        loadArtists(null);
     }
 
-    private void loadArtists() {
+    private void loadArtists(Long selectedId) {
         if (user == null || user.getId() == null) return;
+        long userId = user.getId();
         try {
-            List<Artist> artists = artistService.getManagedArtists(user.getId());
+            List<Artist> artists = artistService.getManagedArtists(userId);
+            artistListView.getSelectionModel().clearSelection();
             artistListView.setItems(FXCollections.observableArrayList(artists));
-            if (!artists.isEmpty()) artistListView.getSelectionModel().selectFirst();
-            else clearArtistAndAlbums();
-        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
+            if (artists.isEmpty()) clearArtistAndAlbums();
+            else artistListView.getSelectionModel().select(artists.stream()
+                    .filter(item -> item.getId().equals(selectedId)).findFirst().orElse(artists.getFirst()));
+        } catch (RuntimeException error) {
+            statusLabel.setText(UiText.error(error));
+        }
     }
 
     private void showArtist(Artist artist) {
         if (artist == null) { clearArtistAndAlbums(); return; }
-        boolean canManage = artistService.managesArtist(user.getId(), artist.getId());
+        // Only managed artists are listed. The service rechecks permissions on each change.
+        boolean canManage = user.getRole() != User.Role.LISTENER;
         newArtistNameField.setText(artist.getName());
         newArtistDescriptionArea.setText(artist.getDescription());
         newArtistNameField.setDisable(!canManage);
@@ -129,20 +136,12 @@ public class ArtistManagementController {
     }
 
     private void loadAlbums(Artist artist) {
+        albumListView.getItems().clear();
+        clearAlbumFields();
         try {
-            List<Album> albums = albumService.getArtistAlbums(artist.getId());
-            albumListView.setItems(FXCollections.observableArrayList(albums));
-            clearAlbumFields();
-        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
-    }
-
-    private void selectArtistById(Long artistId) {
-        if (artistId == null) return;
-        for (Artist artist : artistListView.getItems()) {
-            if (artistId.equals(artist.getId())) {
-                artistListView.getSelectionModel().select(artist);
-                return;
-            }
+            albumListView.getItems().setAll(albumService.getArtistAlbums(artist.getId()));
+        } catch (RuntimeException error) {
+            statusLabel.setText(UiText.error(error));
         }
     }
 
@@ -158,25 +157,26 @@ public class ArtistManagementController {
         albumTitleField.clear(); releaseDateField.clear(); coverUrlField.clear();
     }
 
-    @FXML private void handleCreateArtist() {
-        try {
-            Artist created = artistService.createArtist(user.getId(), newArtistNameField.getText(), newArtistDescriptionArea.getText());
-            newArtistNameField.clear(); newArtistDescriptionArea.clear();
-            loadArtists();
-            selectArtistById(created.getId());
-            statusLabel.setText(sk.upjs.ics.ui.UiText.text("artist.created"));
-        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
-    }
+    @FXML private void handleCreateArtist() { saveArtist(null); }
 
     @FXML private void handleSaveArtist() {
         Artist selected = artistListView.getSelectionModel().getSelectedItem();
-        if (selected == null) return;
+        if (selected != null) saveArtist(selected);
+    }
+
+    private void saveArtist(Artist selected) {
+        long userId = user.getId();
+        String name = newArtistNameField.getText();
+        String description = newArtistDescriptionArea.getText();
         try {
-            Artist updated = artistService.updateArtist(user.getId(), selected.getId(), newArtistNameField.getText(), newArtistDescriptionArea.getText());
-            loadArtists();
-            selectArtistById(updated.getId());
-            statusLabel.setText(sk.upjs.ics.ui.UiText.text("artist.saved"));
-        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
+            Artist saved = selected == null
+                    ? artistService.createArtist(userId, name, description)
+                    : artistService.updateArtist(userId, selected.getId(), name, description);
+            statusLabel.setText(UiText.text(selected == null ? "artist.created" : "artist.saved"));
+            loadArtists(saved.getId());
+        } catch (RuntimeException error) {
+            statusLabel.setText(UiText.error(error));
+        }
     }
 
     @FXML private void handleDeleteArtist() {
@@ -190,11 +190,14 @@ public class ArtistManagementController {
         dialog.setContentText(LanguageManager.text("artist.deleteWarning"));
         if (dialog.showAndWait().map(ButtonType::getButtonData).orElse(ButtonBar.ButtonData.CANCEL_CLOSE)
                 != ButtonBar.ButtonData.OK_DONE) return;
+        long userId = user.getId();
         try {
-            artistService.deleteArtist(user.getId(), artist.getId());
-            loadArtists();
+            artistService.deleteArtist(userId, artist.getId());
             statusLabel.setText(LanguageManager.text("artist.deleted"));
-        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
+            loadArtists(null);
+        } catch (RuntimeException error) {
+            statusLabel.setText(UiText.error(error));
+        }
     }
 
     @FXML private void handleAddManager() {
@@ -204,37 +207,59 @@ public class ArtistManagementController {
             long managerId = Long.parseLong(managerIdField.getText().trim());
             artistService.addManager(user.getId(), selected.getId(), managerId);
             managerIdField.clear();
-            statusLabel.setText(sk.upjs.ics.ui.UiText.text("artist.managerAdded"));
-        } catch (NumberFormatException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.text("artist.invalidManager")); }
-        catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
+            statusLabel.setText(UiText.text("artist.managerAdded"));
+        } catch (NumberFormatException error) {
+            statusLabel.setText(UiText.text("artist.invalidManager"));
+        } catch (RuntimeException error) {
+            statusLabel.setText(UiText.error(error));
+        }
     }
 
     @FXML private void handleSaveAlbum() {
         Artist artist = artistListView.getSelectionModel().getSelectedItem();
         if (artist == null) return;
+        LocalDate date;
         try {
-            LocalDate date = parseDate(releaseDateField.getText());
-            Album selected = albumListView.getSelectionModel().getSelectedItem();
-            if (selected == null) {
-                albumService.createAlbum(user.getId(), artist.getId(), albumTitleField.getText(), date, coverUrlField.getText());
-                statusLabel.setText(sk.upjs.ics.ui.UiText.text("album.created"));
-            } else {
-                albumService.updateAlbum(user.getId(), selected.getId(), albumTitleField.getText(), date, coverUrlField.getText());
-                statusLabel.setText(sk.upjs.ics.ui.UiText.text("album.saved"));
-            }
+            date = parseDate(releaseDateField.getText());
+        } catch (java.time.format.DateTimeParseException invalid) {
+            statusLabel.setText(LanguageManager.text("album.releaseDate"));
+            return;
+        }
+        long userId = user.getId();
+        Album selected = albumListView.getSelectionModel().getSelectedItem();
+        String title = albumTitleField.getText();
+        String cover = coverUrlField.getText();
+        try {
+            if (selected == null) albumService.createAlbum(userId, artist.getId(), title, date, cover);
+            else albumService.updateAlbum(userId, selected.getId(), title, date, cover);
+            statusLabel.setText(UiText.text(selected == null ? "album.created" : "album.saved"));
             loadAlbums(artist);
-        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
+        } catch (RuntimeException error) {
+            statusLabel.setText(UiText.error(error));
+        }
     }
 
     @FXML private void handleDeleteAlbum() {
         Album selected = albumListView.getSelectionModel().getSelectedItem();
         Artist artist = artistListView.getSelectionModel().getSelectedItem();
         if (selected == null || artist == null) return;
+        Alert dialog = new Alert(Alert.AlertType.CONFIRMATION);
+        WindowFrame.style(dialog);
+        LanguageManager.localizeAlertButtons(dialog);
+        dialog.initOwner(albumListView.getScene().getWindow());
+        dialog.setTitle(LanguageManager.text("album.delete"));
+        dialog.setHeaderText(LanguageManager.text("album.confirmDelete", selected.getTitle()));
+        dialog.setContentText(LanguageManager.text("album.deleteWarning"));
+        if (dialog.showAndWait().map(ButtonType::getButtonData).orElse(ButtonBar.ButtonData.CANCEL_CLOSE)
+                != ButtonBar.ButtonData.OK_DONE) return;
+        long userId = user.getId();
         try {
-            albumService.deleteAlbum(user.getId(), selected.getId());
+            albumService.deleteAlbum(userId, selected.getId());
+            statusLabel.setText(UiText.text("album.deleted"));
             loadAlbums(artist);
-            statusLabel.setText(sk.upjs.ics.ui.UiText.text("album.deleted"));
-        } catch (RuntimeException e) { statusLabel.setText(sk.upjs.ics.ui.UiText.error(e)); }
+        } catch (RuntimeException error) {
+            statusLabel.setText(UiText.error(error));
+        }
     }
 
     private LocalDate parseDate(String text) {

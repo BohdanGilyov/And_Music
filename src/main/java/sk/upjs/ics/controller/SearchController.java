@@ -1,14 +1,11 @@
 package sk.upjs.ics.controller;
 
-import javafx.collections.FXCollections;
-import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.FlowPane;
 import sk.upjs.ics.model.AlbumMatch;
-import java.util.concurrent.Callable;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -21,10 +18,11 @@ import sk.upjs.ics.model.SearchResult;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.service.SearchService;
 import sk.upjs.ics.ui.LanguageManager;
-import sk.upjs.ics.ui.WindowFrame;
+import sk.upjs.ics.ui.UiText;
+import sk.upjs.ics.ui.MusicUpdateText;
 
 import java.text.MessageFormat;
-import java.util.ArrayList;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -46,12 +44,8 @@ public class SearchController {
     @FXML private Button resetFiltersButton;
 
     private final ResourceBundle filterTexts = LanguageManager.bundle("sk.upjs.ics.search_filters");
-    private record FilterOptions(List<Genre> genres, List<Mood> moods) {}
-    private Task<FilterOptions> filterLoad;
     private boolean updatingFilters;
     private String lastQuery = "";
-    private Task<?> activeSearch;
-    private final List<Task<?>> playlistTasks = new ArrayList<>();
     private Consumer<SearchResult> onPlay = track -> {};
     private java.util.function.BiConsumer<SearchResult, List<SearchResult>> onPlaylistPlay = (track, tracks) -> onPlay.accept(track);
     private User user;
@@ -75,7 +69,7 @@ public class SearchController {
         moodBox.setPromptText(filterText("allMoods"));
         resetFiltersButton.setText(filterText("reset"));
         genreBox.setConverter(nameConverter(Genre::getName));
-        moodBox.setConverter(nameConverter(sk.upjs.ics.ui.UiText::moodName));
+        moodBox.setConverter(nameConverter(UiText::moodName));
         searchStatusLabel.setText(filterText("prompt"));
         loadFilters();
     }
@@ -88,36 +82,20 @@ public class SearchController {
     }
 
     private void loadFilters() {
-        genreBox.setDisable(true);
-        moodBox.setDisable(true);
-        resetFiltersButton.setDisable(true);
-        filterStatusLabel.setText(filterText("loadingFilters"));
-        Task<FilterOptions> task = new Task<>() {
-            @Override protected FilterOptions call() {
-                return new FilterOptions(Factory.INSTANCE.getGenreDAO().findAll(),
-                        Factory.INSTANCE.getMoodDAO().findAll());
-            }
-        };
-        filterLoad = task;
-        task.setOnSucceeded(event -> {
-            if (disposed || filterLoad != task) return;
-            updatingFilters = true;
-            try {
-                genreBox.getItems().setAll(task.getValue().genres());
-                moodBox.getItems().setAll(task.getValue().moods());
-            } finally { updatingFilters = false; }
-            genreBox.setDisable(false);
-            moodBox.setDisable(false);
-            resetFiltersButton.setDisable(false);
+        updatingFilters = true;
+        try {
+            var service = Factory.INSTANCE.getSongService();
+            genreBox.getItems().setAll(service.getGenres());
+            moodBox.getItems().setAll(service.getMoods());
             filterStatusLabel.setText("");
-            filterLoad = null;
-        });
-        task.setOnFailed(event -> {
-            if (disposed || filterLoad != task) return;
+        } catch (RuntimeException error) {
+            genreBox.setDisable(true);
+            moodBox.setDisable(true);
+            resetFiltersButton.setDisable(true);
             filterStatusLabel.setText(filterText("filtersFailed"));
-            filterLoad = null;
-        });
-        start(task, "search-filters");
+        } finally {
+            updatingFilters = false;
+        }
     }
 
     @FXML private void handleFilterChanged() {
@@ -140,7 +118,6 @@ public class SearchController {
 
     public void search(String rawQuery) {
         if (disposed) return;
-        cancelSearch();
         String query = rawQuery == null ? "" : rawQuery.trim();
         lastQuery = query;
         Genre genre = genreBox.getValue();
@@ -154,48 +131,65 @@ public class SearchController {
         trackFilters.setManaged(category == 0);
         filterStatusLabel.setVisible(category == 0);
         filterStatusLabel.setManaged(category == 0);
-        if (category != 0) {
-            if (query.isEmpty()) {
-                searchStatusLabel.setText(LanguageManager.text("search.collectionPrompt"));
-                return;
-            }
-            if (category == 1) searchAlbums(query);
-            else searchPlaylists(query);
+        if (query.isEmpty() && category != 0) {
+            searchStatusLabel.setText(LanguageManager.text("search.collectionPrompt"));
             return;
         }
         if (query.isEmpty() && genre == null && mood == null) {
             searchStatusLabel.setText(filterText("prompt"));
             return;
         }
-        loadResults(() -> Factory.INSTANCE.getSearchService().search(query, genre, mood), this::showTracks);
+
+        try {
+            switch (category) {
+                case 1 -> searchAlbums(query);
+                case 2 -> searchPlaylists(query);
+                default -> showTracks(Factory.INSTANCE.getSearchService().search(query, genre, mood), false);
+            }
+        } catch (InterruptedException | RuntimeException error) {
+            showSearchError(error);
+        }
     }
 
-    private void searchAlbums(String query) {
-        loadResults(() -> Factory.INSTANCE.getAlbumService().searchCatalog(query), results -> {
-            showCount(results.albums().size(), results.offline());
-            for (AlbumMatch album : results.albums()) {
-                addCollection(album.title() + " · " + album.artist(), () -> {
-                    openDetail(album.title());
-                    loadResults(() -> Factory.INSTANCE.getAlbumService().tracks(album), this::showTracks);
-                });
-            }
-        });
+    private void searchAlbums(String query) throws InterruptedException {
+        var results = Factory.INSTANCE.getAlbumService().searchCatalog(query);
+        showCount(results.albums().size(), results.offline());
+        for (AlbumMatch album : results.albums()) {
+            addCollection(album.title() + " · " + album.artist(), () -> openAlbum(album));
+        }
+    }
+
+    private void openAlbum(AlbumMatch album) {
+        openDetail(album.title());
+        try {
+            showTracks(Factory.INSTANCE.getAlbumService().tracks(album), false);
+        } catch (InterruptedException | RuntimeException error) {
+            showSearchError(error);
+        }
     }
 
     private void searchPlaylists(String query) {
-        long userId = user.getId();
-        var service = Factory.INSTANCE.getPlaylistService();
-        loadResults(() -> service.searchOtherPublicPlaylists(userId, query), playlists -> {
-            showCount(playlists.size(), false);
-            for (Playlist playlist : playlists) {
-                addCollection(playlist.getName() + " · #" + playlist.getUserId(), () -> {
-                    openDetail(playlist.getName());
-                    loadResults(() -> Factory.INSTANCE.getSearchService().describeAll(
-                                    service.getPlaylistSongs(userId, playlist.getId())),
-                            tracks -> showTracks(new SearchService.Results(tracks, false), true));
-                });
-            }
-        });
+        var playlists = Factory.INSTANCE.getPlaylistService().searchOtherPublicPlaylists(user.getId(), query);
+        showCount(playlists.size(), false);
+        for (Playlist playlist : playlists) {
+            addCollection(playlist.getName() + " · #" + playlist.getUserId(), () -> openPlaylist(playlist));
+        }
+    }
+
+    private void openPlaylist(Playlist playlist) {
+        openDetail(playlist.getName());
+        try {
+            var songs = Factory.INSTANCE.getPlaylistService().getPlaylistSongs(user.getId(), playlist.getId());
+            var tracks = Factory.INSTANCE.getSearchService().describeAll(songs);
+            showTracks(new SearchService.Results(tracks, false), true);
+        } catch (RuntimeException error) {
+            showSearchError(error);
+        }
+    }
+
+    private void showSearchError(Exception error) {
+        if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+        searchStatusLabel.setText(filterText("searchFailed", UiText.error(error)));
     }
 
     private void addCollection(String title, Runnable open) {
@@ -220,8 +214,6 @@ public class SearchController {
                 + (offline ? " " + filterText("localOnly") : ""));
     }
 
-    private void showTracks(SearchService.Results results) { showTracks(results, false); }
-
     private void showTracks(SearchService.Results results, boolean playlist) {
         searchStatusLabel.setText((results.tracks().isEmpty() ? filterText("empty") :
                 filterText("found", results.tracks().size()))
@@ -231,33 +223,13 @@ public class SearchController {
                 playlist ? () -> onPlaylistPlay.accept(track, tracks) : () -> onPlay.accept(track))));
     }
 
-    private <T> void loadResults(Callable<T> query, Consumer<T> render) {
-        cancelSearch();
-        searchStatusLabel.setText(filterText("searching"));
-        Task<T> task = new Task<>() {
-            @Override protected T call() throws Exception { return query.call(); }
-        };
-        activeSearch = task;
-        task.setOnSucceeded(event -> {
-            if (disposed || activeSearch != task) return;
-            activeSearch = null;
-            render.accept(task.getValue());
-        });
-        task.setOnFailed(event -> {
-            if (disposed || activeSearch != task) return;
-            searchStatusLabel.setText(filterText("searchFailed", message(task.getException())));
-            activeSearch = null;
-        });
-        start(task, "music-search");
-    }
-
     private HBox createTrackRow(SearchResult track, Runnable playAction) {
-        Label title = new Label(display(track.title(), sk.upjs.ics.ui.MusicUpdateText.text("search.untitled")));
+        Label title = new Label(display(track.title(), MusicUpdateText.text("search.untitled")));
         title.setStyle("-fx-text-fill: -music-text; -fx-font-size: 14px; -fx-font-weight: bold;");
         title.setWrapText(true);
-        String detail = display(track.artist(), sk.upjs.ics.ui.MusicUpdateText.text("search.unknownArtist"));
+        String detail = display(track.artist(), MusicUpdateText.text("search.unknownArtist"));
         if (track.album() != null && !track.album().isBlank()) detail += " | " + track.album();
-        detail += track.songId() == null ? " | Jamendo" : " | " + sk.upjs.ics.ui.UiText.text("search.saved");
+        detail += track.songId() == null ? " | Jamendo" : " | " + UiText.text("search.saved");
         Label metadata = new Label(detail);
         metadata.setStyle("-fx-text-fill: -music-muted; -fx-font-size: 12px;");
         metadata.setWrapText(true);
@@ -273,7 +245,7 @@ public class SearchController {
         play.setOnAction(event -> playAction.run());
         Button add = new Button(LanguageManager.text("search.add"));
         add.setStyle("-fx-background-color: -music-accent-soft; -fx-text-fill: -music-accent-text; -fx-background-radius: 16;");
-        add.setOnAction(event -> choosePlaylist(track, add));
+        add.setOnAction(event -> addToPlaylist(track));
         HBox row = new HBox(12, info, duration, add, play);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(12, 16, 12, 16));
@@ -281,95 +253,37 @@ public class SearchController {
         return row;
     }
 
-    private void choosePlaylist(SearchResult track, Button button) {
-        if (user == null || user.getId() == null) { searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("error.signIn")); return; }
+    private void addToPlaylist(SearchResult track) {
+        if (user == null || user.getId() == null) {
+            searchStatusLabel.setText(UiText.text("error.signIn"));
+            return;
+        }
         long userId = user.getId();
-        button.setDisable(true);
-        searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("state.loading"));
-        Task<List<Playlist>> task = new Task<>() {
-            @Override protected List<Playlist> call() {
-                return Factory.INSTANCE.getPlaylistService().getUserPlaylists(userId);
+        try {
+            var service = Factory.INSTANCE.getPlaylistService();
+            List<Playlist> playlists = service.getUserPlaylists(userId);
+            if (playlists.isEmpty()) {
+                searchStatusLabel.setText(MusicUpdateText.text("playlist.createFirst"));
+                return;
             }
-        };
-        playlistTasks.add(task);
-        task.setOnSucceeded(event -> {
-            playlistTasks.remove(task);
-            if (disposed) return;
-            button.setDisable(false);
-            List<Playlist> playlists = task.getValue();
-            if (playlists.isEmpty()) { searchStatusLabel.setText(sk.upjs.ics.ui.MusicUpdateText.text("playlist.createFirst")); return; }
-            Dialog<Playlist> dialog = new Dialog<>();
-            WindowFrame.style(dialog);
-            dialog.initOwner(searchResultsContainer.getScene().getWindow());
-            dialog.setTitle(LanguageManager.text("search.add"));
-            dialog.setHeaderText(sk.upjs.ics.ui.MusicUpdateText.text("playlist.choose") + ": " + track.title());
-            ButtonType addType = new ButtonType(LanguageManager.text("search.add"), ButtonBar.ButtonData.OK_DONE);
-            ButtonType cancel = new ButtonType(LanguageManager.text("common.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
-            dialog.getDialogPane().getButtonTypes().addAll(addType, cancel);
-            ListView<Playlist> list = new ListView<>(FXCollections.observableArrayList(playlists));
-            list.setPrefHeight(Math.min(320, Math.max(100, playlists.size() * 42.0)));
-            dialog.getDialogPane().lookupButton(addType).disableProperty()
-                    .bind(list.getSelectionModel().selectedItemProperty().isNull());
-            list.setCellFactory(view -> new ListCell<>() {
-                @Override protected void updateItem(Playlist item, boolean empty) {
-                    super.updateItem(item, empty);
-                    setText(empty || item == null ? null : item.getName() + (item.isPublic() ? " | " + LanguageManager.text("search.public") : ""));
-                }
-            });
-            list.getSelectionModel().selectFirst();
-            dialog.getDialogPane().setContent(list);
-            dialog.setResultConverter(type -> type == addType ? list.getSelectionModel().getSelectedItem() : null);
-            dialog.showAndWait().ifPresent(playlist -> { if (!disposed) saveTrack(track, playlist, userId, button); });
-        });
-        task.setOnFailed(event -> failed(task, button));
-        start(task, "load-playlists");
+            var choice = PlaylistController.choosePlaylist(
+                    searchResultsContainer.getScene().getWindow(), track.title(), playlists);
+            if (choice.isEmpty() || disposed) return;
+
+            Playlist playlist = choice.get();
+            long songId = Factory.INSTANCE.getPlaybackService().resolveSong(userId, track).getId();
+            boolean added = service.addSong(userId, playlist.getId(), songId);
+            searchStatusLabel.setText(added
+                    ? UiText.text("search.addedTo", playlist.getName())
+                    : LanguageManager.text("playlist.alreadyContains", playlist.getName()));
+        } catch (SQLException | RuntimeException error) {
+            searchStatusLabel.setText(UiText.text("search.playlistFailed"));
+        }
     }
 
-    private void saveTrack(SearchResult track, Playlist playlist, long userId, Button button) {
-        button.setDisable(true);
-        searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("search.adding"));
-        Task<Void> task = new Task<>() {
-            @Override protected Void call() throws Exception {
-                long songId = Factory.INSTANCE.getPlaybackService().resolveSong(userId, track).getId();
-                Factory.INSTANCE.getPlaylistService().addSong(userId, playlist.getId(), songId);
-                return null;
-            }
-        };
-        playlistTasks.add(task);
-        task.setOnSucceeded(event -> {
-            playlistTasks.remove(task);
-            if (disposed) return;
-            button.setDisable(false);
-            button.setText(sk.upjs.ics.ui.MusicUpdateText.text("search.added"));
-            searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("search.addedTo", playlist.getName()));
-        });
-        task.setOnFailed(event -> failed(task, button));
-        start(task, "add-to-playlist");
-    }
-
-    private void failed(Task<?> task, Button button) {
-        playlistTasks.remove(task);
-        if (disposed) return;
-        button.setDisable(false);
-        searchStatusLabel.setText(sk.upjs.ics.ui.UiText.text("search.playlistFailed"));
-    }
-    private void cancelSearch() {
-        if (activeSearch != null) activeSearch.cancel();
-        activeSearch = null;
-    }
     public void dispose() {
         disposed = true;
-        cancelSearch();
-        if (filterLoad != null) filterLoad.cancel();
-        filterLoad = null;
-        for (Task<?> task : new ArrayList<>(playlistTasks)) task.cancel();
-        playlistTasks.clear();
     }
-    private void start(Task<?> task, String name) {
-        Thread thread = new Thread(task, name);
-        thread.setDaemon(true);
-        thread.start();
-    }
-    private String message(Throwable error) { return sk.upjs.ics.ui.UiText.error(error); }
+
     private String display(String value, String fallback) { return value == null || value.isBlank() ? fallback : value; }
 }

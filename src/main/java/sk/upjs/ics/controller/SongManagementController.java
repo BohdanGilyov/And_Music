@@ -1,6 +1,5 @@
 package sk.upjs.ics.controller;
 
-import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.stage.FileChooser;
@@ -152,78 +151,41 @@ public class SongManagementController {
         saveButton.setText(UiText.text("song.upload"));
         cancelEditButton.setDisable(true);
         deleteButton.setDisable(true);
-
-        loadCatalogs();
     }
 
     public void setUser(User user) {
         this.user = user;
-        loadArtists();
-    }
-
-    private void loadCatalogs() {
         try {
-            genreComboBox.setItems(
-                    FXCollections.observableArrayList(
-                            songService.getGenres()));
-
-            moodComboBox.setItems(
-                    FXCollections.observableArrayList(
-                            songService.getMoods()));
-        } catch (RuntimeException e) {
-            showError(UiText.text("error.operation"), e);
-        }
-    }
-
-    private void loadArtists() {
-        if (user == null || user.getId() == null) {
-            return;
-        }
-
-        try {
-            List<Artist> artists =
-                    artistService.getManagedArtists(user.getId());
-
-            artistComboBox.setItems(
-                    FXCollections.observableArrayList(artists));
-
-            if (!artists.isEmpty()) {
-                artistComboBox.getSelectionModel().selectFirst();
+            genreComboBox.getItems().setAll(songService.getGenres());
+            moodComboBox.getItems().setAll(songService.getMoods());
+            artistComboBox.getItems().setAll(artistService.getManagedArtists(user.getId()));
+            if (artistComboBox.getItems().isEmpty()) {
+                statusLabel.setText(UiText.text("artist.empty"));
             } else {
-                songListView.getItems().clear();
-                albumComboBox.getItems().clear();
-                statusLabel.setText(
-                        UiText.text("artist.empty"));
+                artistComboBox.getSelectionModel().selectFirst();
             }
-        } catch (RuntimeException e) {
-            showError(UiText.text("error.operation"), e);
+        } catch (RuntimeException error) {
+            statusLabel.setText(UiText.error(error));
         }
     }
 
     private void loadAlbumsAndSongs(Artist artist) {
+        loadAlbumsAndSongs(artist, null);
+    }
+
+    private void loadAlbumsAndSongs(Artist artist, String message) {
         songListView.getItems().clear();
         albumComboBox.getItems().clear();
-
-        if (artist == null || user == null || user.getId() == null) {
-            return;
-        }
-
+        if (artist == null || user == null || user.getId() == null) return;
         try {
-            // Albums are loaded only for the selected artist.
-            albumComboBox.setItems(
-                    FXCollections.observableArrayList(
-                            albumService.getArtistAlbums(artist.getId())));
-
-            // This service method includes private local songs too.
-            songListView.setItems(
-                    FXCollections.observableArrayList(
-                            songService.getManagedSongs(
-                                    user.getId(), artist.getId())));
-
-            statusLabel.setText(
-                    UiText.text("song.count", songListView.getItems().size()));
-        } catch (RuntimeException e) {
-            showError(UiText.text("error.operation"), e);
+            List<Album> albums = albumService.getArtistAlbums(artist.getId());
+            List<Song> songs = songService.getManagedSongs(user.getId(), artist.getId());
+            albumComboBox.getItems().setAll(albums);
+            songListView.getItems().setAll(songs);
+            statusLabel.setText(message == null
+                    ? UiText.text("song.count", songs.size()) : UiText.text(message));
+        } catch (RuntimeException error) {
+            statusLabel.setText(UiText.error(error));
         }
     }
 
@@ -295,41 +257,28 @@ public class SongManagementController {
         Long genreId = genre == null ? null : genre.getId();
         Long moodId = mood == null ? null : mood.getId();
 
+        if (editingSong == null && selectedMp3 == null) {
+            showMessage(UiText.text("error.validation"), UiText.text("song.fileRequired"));
+            return;
+        }
+
+        long userId = user.getId();
+        Long songId = editingSong == null ? null : editingSong.getId();
+        var file = selectedMp3 == null ? null : selectedMp3.toPath();
+        String cover = coverUrlField.getText();
+        boolean visible = publicCheckBox.isSelected();
         try {
-            if (editingSong != null) {
-                uploadService.edit(user.getId(), editingSong.getId(),
-                        selectedMp3 == null ? null : selectedMp3.toPath(),
-                        title, albumId, genreId, moodId, duration,
-                        coverUrlField.getText(), publicCheckBox.isSelected());
+            if (songId == null) {
+                uploadService.upload(userId, artist.getId(), file, title, albumId, genreId, moodId,
+                        duration, cover, visible);
             } else {
-                // A new song requires an MP3 file.
-                if (selectedMp3 == null) {
-                    showMessage(
-                            UiText.text("error.validation"),
-                            UiText.text("song.fileRequired"));
-                    return;
-                }
-
-                uploadService.upload(
-                        user.getId(),
-                        artist.getId(),
-                        selectedMp3.toPath(),
-                        title,
-                        albumId,
-                        genreId,
-                        moodId,
-                        duration,
-                        coverUrlField.getText(),
-                        publicCheckBox.isSelected());
+                uploadService.edit(userId, songId, file, title, albumId, genreId, moodId,
+                        duration, cover, visible);
             }
-
-            String message = editingSong == null ? "song.uploaded" : "song.updated";
-            loadAlbumsAndSongs(artist);
             clearForm();
-            statusLabel.setText(UiText.text(message));
-
-        } catch (IOException | RuntimeException e) {
-            showError(UiText.text("error.operation"), e);
+            loadAlbumsAndSongs(artist, songId == null ? "song.uploaded" : "song.updated");
+        } catch (IOException | RuntimeException error) {
+            showError(UiText.text("error.operation"), error);
         }
     }
 
@@ -469,17 +418,11 @@ public class SongManagementController {
         Artist artist = artistComboBox.getValue();
 
         try {
-            songService.deleteSong(
-                    user.getId(), editingSong.getId());
-
-            statusLabel.setText(UiText.text("song.deleted"));
-
-            editingSong = null;
-            loadAlbumsAndSongs(artist);
+            songService.deleteSong(user.getId(), editingSong.getId());
             clearForm();
-
-        } catch (RuntimeException e) {
-            showError(UiText.text("error.operation"), e);
+            loadAlbumsAndSongs(artist, "song.deleted");
+        } catch (RuntimeException error) {
+            showError(UiText.text("error.operation"), error);
         }
     }
 
@@ -514,7 +457,7 @@ public class SongManagementController {
         alert.showAndWait();
     }
 
-    private void showError(String title, Exception exception) {
+    private void showError(String title, Throwable exception) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         WindowFrame.style(alert);
         if (titleField.getScene() != null) alert.initOwner(titleField.getScene().getWindow());

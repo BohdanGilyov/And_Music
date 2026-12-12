@@ -18,10 +18,12 @@ import java.util.List;
 
 public class JamendoClient implements JamendoDAO {
     private static final URI BASE_URL = URI.create("https://api.jamendo.com/v3.0/tracks/");
+    // Catalog requests run directly in the UI. Fall back to local results on a slow connection.
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private final String clientId;
     private final URI endpoint;
     private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10)).build();
+            .connectTimeout(REQUEST_TIMEOUT).build();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JamendoClient() {
@@ -101,7 +103,7 @@ public class JamendoClient implements JamendoDAO {
 
     private JsonNode request(String url) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build();
+                .uri(URI.create(url)).timeout(REQUEST_TIMEOUT).GET().build();
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
             throw new IOException("Jamendo HTTP error: " + response.statusCode());

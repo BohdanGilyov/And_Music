@@ -1,6 +1,5 @@
 package sk.upjs.ics.ui;
 
-import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.Parent;
@@ -97,15 +96,10 @@ public final class WindowFrame {
             stage.centerOnScreen();
         }
 
-        // Restore maximization after the scene has been attached, not during
-        // replacement. Ignore a stale callback if another screen was opened.
-        Platform.runLater(() -> {
-            if (!stage.isShowing() || stage.getScene() != nextScene) return;
-            root.applyCss();
-            root.layout();
-            if (wasMaximized) stage.setMaximized(true);
-            if (wasFullScreen) stage.setFullScreen(true);
-        });
+        root.applyCss();
+        root.layout();
+        if (wasMaximized) stage.setMaximized(true);
+        if (wasFullScreen) stage.setFullScreen(true);
     }
 
     public static Scene scene(Stage stage, Parent content) {

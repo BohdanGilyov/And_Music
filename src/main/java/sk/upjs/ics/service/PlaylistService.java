@@ -30,9 +30,7 @@ public class PlaylistService {
         if (playlist == null || (!playlist.isPublic() && playlist.getUserId() != userId)) {
             throw new IllegalArgumentException("Playlist is not available.");
         }
-        return playlistDAO.findSongs(playlistId).stream()
-                .filter(song -> playlist.getUserId() == userId
-                        ? songService.canAccessSong(userId, song) : song.isPublic()).toList();
+        return playlistDAO.findVisibleSongs(playlistId, userId);
     }
     public Playlist createPlaylist(long userId, String name) {
         userService.requireActiveUser(userId);
@@ -54,10 +52,10 @@ public class PlaylistService {
         requireOwnedPlaylist(userId, playlistId);
         playlistDAO.delete(playlistId);
     }
-    public void addSong(long userId, long playlistId, long songId) {
+    public boolean addSong(long userId, long playlistId, long songId) {
         requireOwnedPlaylist(userId, playlistId);
         songService.getSongById(userId, songId);
-        playlistDAO.addSong(playlistId, songId);
+        return playlistDAO.addSong(playlistId, songId);
     }
     public void removeSong(long userId, long playlistId, long songId) {
         requireOwnedPlaylist(userId, playlistId);

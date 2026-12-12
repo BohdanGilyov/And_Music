@@ -10,7 +10,6 @@ import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 import javafx.stage.Modality;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.ui.LanguageManager;
@@ -93,11 +92,11 @@ public class UserInfoController {
     private void handleBecomeMusician() {
         if (user == null || user.getId() == null) return;
         try {
-            user = userService.becomeArtist(user.getId());
-            setUser(user);
-            if (onUserChanged != null) onUserChanged.accept(user);
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            showError(LanguageManager.text("account.operationFailed"), sk.upjs.ics.ui.UiText.error(e));
+            User updated = userService.becomeArtist(user.getId());
+            setUser(updated);
+            if (onUserChanged != null) onUserChanged.accept(updated);
+        } catch (RuntimeException error) {
+            showError(LanguageManager.text("account.operationFailed"), sk.upjs.ics.ui.UiText.error(error));
         }
     }
 

@@ -29,4 +29,13 @@ class AlbumServiceTest extends ServiceTestBase {
         assertThrows(IllegalArgumentException.class, () -> service.createAlbum(other.getId(), artist.getId(), "Album", null, null));
         assertThrows(IllegalArgumentException.class, () -> service.createAlbum(owner.getId(), artist.getId(), "", null, null));
     }
+
+    @Test void catalogSearchIncludesArtistAndPreservesAlbumIdentity() {
+        var owner = newMusician();
+        var artist = newArtist(owner);
+        String title = uniqueName();
+        var album = factory.getAlbumService().createAlbum(owner.getId(), artist.getId(), title, null, null);
+        var matches = factory.getAlbumDAO().searchCatalog(title.toUpperCase(java.util.Locale.ROOT));
+        assertEquals(java.util.List.of(new AlbumMatch(album.getId(), null, title, artist.getName())), matches);
+    }
 }

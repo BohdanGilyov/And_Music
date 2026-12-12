@@ -26,11 +26,11 @@ public class AlbumService {
     public Matches searchCatalog(String title) throws InterruptedException {
         List<AlbumMatch> matches = new ArrayList<>();
         var externalIds = new HashSet<Long>();
-        for (Album album : searchAlbums(title)) {
-            var artist = artistService.getArtistById(album.getArtistId());
-            matches.add(new AlbumMatch(album.getId(), album.getJamendoId(), album.getTitle(),
-                    artist == null ? "" : artist.getName()));
-            if (album.getJamendoId() != null) externalIds.add(album.getJamendoId());
+        if (title != null && !title.isBlank()) {
+            matches.addAll(albumDAO.searchCatalog(title.trim()));
+            for (var album : matches) {
+                if (album.jamendoId() != null) externalIds.add(album.jamendoId());
+            }
         }
         try {
             for (var remote : Factory.INSTANCE.getJamendoClient().searchAlbums(title)) {

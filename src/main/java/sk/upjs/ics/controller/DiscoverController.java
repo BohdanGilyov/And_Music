@@ -1,6 +1,5 @@
 package sk.upjs.ics.controller;
 
-import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -34,11 +33,9 @@ public class DiscoverController {
     @FXML private ResourceBundle resources;
     @FXML private Label statusLabel;
     @FXML private VBox tracksContainer;
-    @FXML private Button refreshButton;
 
     private User user;
     private Consumer<SearchResult> onPlay = track -> {};
-    private Task<Selection> activeLoad;
     private boolean disposed;
 
     public void setUser(User user) { this.user = user; }
@@ -52,42 +49,23 @@ public class DiscoverController {
 
     private void load(boolean refresh) {
         if (disposed) return;
-        cancelLoad();
         tracksContainer.getChildren().clear();
         if (user == null || user.getId() == null) {
             statusLabel.setText(text("signIn"));
-            refreshButton.setDisable(false);
             return;
         }
-        long userId = user.getId();
-        statusLabel.setText(text("loading"));
-        refreshButton.setDisable(true);
-        Task<Selection> task = new Task<>() {
-            @Override protected Selection call() throws Exception {
-                return Factory.INSTANCE.getDiscoverService().getDailySelection(userId, DAILY_LIMIT, refresh);
-            }
-        };
-        activeLoad = task;
-        task.setOnSucceeded(event -> {
-            if (disposed || activeLoad != task) return;
-            activeLoad = null;
-            refreshButton.setDisable(false);
-            Selection selection = task.getValue();
+        try {
+            Selection selection = Factory.INSTANCE.getDiscoverService()
+                    .getDailySelection(user.getId(), DAILY_LIMIT, refresh);
             List<SearchResult> tracks = selection.tracks();
             if (selection.offline()) statusLabel.setText(text(tracks.isEmpty() ? "offlineEmpty" : "offline"));
             else statusLabel.setText(tracks.isEmpty() ? text("empty") : text("count", tracks.size()));
             for (SearchResult track : tracks) tracksContainer.getChildren().add(createTrackRow(track));
-        });
-        task.setOnFailed(event -> {
-            if (disposed || activeLoad != task) return;
-            activeLoad = null;
-            refreshButton.setDisable(false);
-            LOG.log(Level.WARNING, "Could not load Discover Daily", task.getException());
+        } catch (InterruptedException | RuntimeException error) {
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            LOG.log(Level.WARNING, "Could not load Discover Daily", error);
             statusLabel.setText(text("error"));
-        });
-        Thread thread = new Thread(task, "discover-daily");
-        thread.setDaemon(true);
-        thread.start();
+        }
     }
 
     private HBox createTrackRow(SearchResult track) {
@@ -154,14 +132,8 @@ public class DiscoverController {
         return value == null || value.isBlank() ? fallback : value;
     }
 
-    private void cancelLoad() {
-        if (activeLoad != null) activeLoad.cancel();
-        activeLoad = null;
-    }
-
     public void dispose() {
         disposed = true;
-        cancelLoad();
         onPlay = track -> {};
     }
 }

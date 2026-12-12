@@ -71,22 +71,38 @@ public class PostgresPlaylistDAO implements PlaylistDAO {
     }
 
     @Override
-    public void addSong(long playlistId, long songId) {
+    public List<Song> findVisibleSongs(long playlistId, long viewerId) {
+        // A public playlist never grants access to the owner's private tracks.
+        return jdbcTemplate.query("""
+                SELECT s.* FROM playlist_songs ps
+                JOIN playlists p ON p.id = ps.playlist_id
+                JOIN songs s ON s.id = ps.song_id
+                WHERE p.id = ? AND (p.is_public OR p.user_id = ?)
+                  AND (s.is_public OR (p.user_id = ? AND EXISTS (
+                      SELECT 1 FROM user_artists ua JOIN users u ON u.id = ua.user_id
+                      WHERE ua.artist_id = s.artist_id AND u.id = ? AND u.active AND u.role <> 'LISTENER'
+                  )))
+                ORDER BY ps.position
+                """, PostgresSongDAO::mapSong, playlistId, viewerId, viewerId, viewerId);
+    }
+
+    @Override
+    public boolean addSong(long playlistId, long songId) {
         // Lock the playlist so concurrent adds cannot choose the same position.
         TransactionTemplate transaction = new TransactionTemplate(
                 new DataSourceTransactionManager(DatabaseConnection.getDataSource()));
-        transaction.executeWithoutResult(status -> {
+        return transaction.execute(status -> {
             List<Long> ids = jdbcTemplate.queryForList(
                     "SELECT id FROM playlists WHERE id = ? FOR UPDATE", Long.class, playlistId);
             if (ids.isEmpty()) {
                 throw new IllegalArgumentException("Playlist not found.");
             }
-            jdbcTemplate.update("""
+            return jdbcTemplate.update("""
                     INSERT INTO playlist_songs (playlist_id, song_id, position)
                     SELECT ?, ?, COALESCE(MAX(position), 0) + 1
                     FROM playlist_songs WHERE playlist_id = ?
                     ON CONFLICT (playlist_id, song_id) DO NOTHING
-                    """, playlistId, songId, playlistId);
+                    """, playlistId, songId, playlistId) == 1;
         });
     }
 

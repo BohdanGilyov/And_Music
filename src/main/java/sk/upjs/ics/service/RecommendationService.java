@@ -25,7 +25,7 @@ public class RecommendationService {
     private final UserService userService = Factory.INSTANCE.getUserService();
 
     public List<Song> getRecommendations(long userId, int limit) {
-        return rank(userId, limit, null);
+        return rank(userId, limit, null, PlaybackService::hasAudio);
     }
 
     // A non-null day means daily discovery: exclude every already played song.

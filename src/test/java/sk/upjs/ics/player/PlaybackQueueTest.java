@@ -51,4 +51,43 @@ class PlaybackQueueTest {
         assertEquals(PlaybackQueue.Mode.OFF, q.cycleMode());
         assertNull(q.next(true));
     }
+
+    @Test void errorSkipsRepeatOneAndStopsAtEnd() {
+        var queue = new PlaybackQueue();
+        var a = track(1); var b = track(2);
+        queue.start(a, List.of(a, b), true);
+        queue.cycleMode();
+        assertEquals(b, queue.afterFailure());
+        assertNull(queue.afterFailure());
+        queue.start(a, List.of(a), false);
+        assertNull(queue.afterFailure());
+    }
+
+    @Test void noInfiniteRecoveryWhenAllTracksFail() {
+        var queue = new PlaybackQueue(new Random(5));
+        var a = track(1); var b = track(2); var c = track(3);
+        queue.start(c, List.of(a, b, c), true);
+        queue.cycleMode();
+        queue.cycleMode();
+        for (var mode : List.of(PlaybackQueue.Mode.ALL, PlaybackQueue.Mode.SHUFFLE)) {
+            assertEquals(mode, queue.mode());
+            var attempted = new HashSet<SearchResult>();
+            for (int i = 0; i < 3; i++) {
+                assertTrue(attempted.add(queue.current()));
+                if (i < 2) assertNotNull(queue.afterFailure());
+                else assertNull(queue.afterFailure());
+            }
+            queue.cycleMode();
+        }
+    }
+
+    @Test void completedSongResetsTheFailureChain() {
+        var queue = new PlaybackQueue();
+        var a = track(1); var b = track(2);
+        queue.start(a, List.of(a, b), true);
+        queue.cycleMode(); queue.cycleMode();
+        assertEquals(b, queue.afterFailure());
+        assertEquals(a, queue.next(true));
+        assertEquals(b, queue.afterFailure());
+    }
 }

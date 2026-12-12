@@ -4,17 +4,12 @@ import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
 import javafx.beans.value.ChangeListener;
-import javafx.concurrent.Task;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import sk.upjs.ics.model.Playlist;
 import sk.upjs.ics.model.Song;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.Callable;
-import java.util.function.Consumer;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -48,6 +43,7 @@ import sk.upjs.ics.ui.Icons.Symbol;
 import sk.upjs.ics.ui.LanguageManager;
 import sk.upjs.ics.ui.ThemeManager;
 import sk.upjs.ics.ui.WindowFrame;
+import sk.upjs.ics.ui.UiText;
 
 import java.io.IOException;
 import java.util.Locale;
@@ -77,7 +73,6 @@ public class MainController {
     @FXML private Label trackCoverPlaceholder;
     @FXML private Button favoriteButton;
     @FXML private Button addToPlaylistButton;
-    private boolean playlistAddBusy;
     private PlaybackQueue queue = new PlaybackQueue();
     private final Button previous = new Button();
     private final Button next = new Button();
@@ -91,7 +86,6 @@ public class MainController {
     private int renderedQueueIndex = -2;
     private Long favoriteSongId;
     private boolean favorite;
-    private final Map<VBox, Task<?>> homeLoads = new HashMap<>();
 
     private User user;
     private SearchController searchController;
@@ -122,7 +116,10 @@ public class MainController {
         playback = new PlaybackSession(Factory.INSTANCE.getPlaybackService(), playerStatus::setText);
         attachPlayer();
         installPlayerControls();
-        timer = new Timeline(new KeyFrame(Duration.millis(250), event -> refreshPlayer()));
+        timer = new Timeline(new KeyFrame(Duration.millis(250), event -> {
+            playback.tick();
+            refreshPlayer();
+        }));
         timer.setCycleCount(Timeline.INDEFINITE);
         timer.play();
         // On logout the old scene loses its window; on close the window is hidden.
@@ -138,7 +135,7 @@ public class MainController {
         playback.attachView(playerStatus::setText, () -> {
             loadRecent();
             loadRecommendations();
-        }, () -> playQueued(queue.next(true)));
+        }, () -> playQueued(queue.next(true)), () -> playQueued(queue.afterFailure()));
     }
 
     private void takeOverPlayer(MainController previousView) {
@@ -238,7 +235,7 @@ public class MainController {
         installQueuePanel(root);
         Node oldBottom = root.getBottom();
         root.setBottom(null);
-        Label volumeLabel = new Label(sk.upjs.ics.ui.UiText.text("player.volume"));
+        Label volumeLabel = new Label(UiText.text("player.volume"));
         HBox controls = new HBox(8, previous, playPause, next, stop, mode, queueButton,
                 position, time, volumeLabel, volume, playerStatus);
         controls.setAlignment(Pos.CENTER_LEFT);
@@ -267,7 +264,7 @@ public class MainController {
         Icons.set(queueButton, Symbol.QUEUE);
         Icons.describe(previous, updateText("previous"));
         Icons.describe(next, updateText("next"));
-        Icons.describe(stop, sk.upjs.ics.ui.UiText.text("player.stop"));
+        Icons.describe(stop, UiText.text("player.stop"));
         Icons.describe(queueButton, updateText("queue"));
         previous.setOnAction(e -> playQueued(queue.previous()));
         next.setOnAction(e -> playQueued(queue.next(false)));
@@ -292,7 +289,6 @@ public class MainController {
 
     private void refreshPlayer() {
         if (disposed) return;
-        playback.tick();
         double duration = playback.duration();
         double elapsed = playback.position();
         updatingPosition = true;
@@ -304,7 +300,7 @@ public class MainController {
         time.setText(formatTime(position.isValueChanging() ? position.getValue() : elapsed)
                 + " / " + formatTime(duration));
         Icons.set(playPause, playback.isPlaying() ? Symbol.PAUSE : Symbol.PLAY);
-        Icons.describe(playPause, sk.upjs.ics.ui.UiText.text(playback.isPlaying() ? "player.pause" : "player.play"));
+        Icons.describe(playPause, UiText.text(playback.isPlaying() ? "player.pause" : "player.play"));
         playPause.setDisable(!playback.canPause());
         boolean active = playback.hasTrack();
         stop.setDisable(!active);
@@ -415,7 +411,7 @@ public class MainController {
         queueList.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ENTER) { playQueueSelection(); e.consume(); }
         });
-        queuePlay.setText(sk.upjs.ics.ui.UiText.text("player.play"));
+        queuePlay.setText(UiText.text("player.play"));
         queuePlay.setGraphic(Icons.create(Symbol.PLAY));
         queuePlay.getStyleClass().add("queue-play");
         queuePlay.setMaxWidth(Double.MAX_VALUE);
@@ -498,22 +494,19 @@ public class MainController {
     }
 
     private void refreshFavorite() {
+        if (disposed || playback == null) return;
         Long id = playback.songId();
-        favoriteButton.setDisable(id == null || user == null || user.getId() == null);
-        if (id == null) {
-            if (favorite) { favorite = false; renderFavorite(); }
-            favoriteSongId = null;
-            return;
-        }
+        boolean available = id != null && user != null && user.getId() != null;
+        favoriteButton.setDisable(!available);
+        // The player refreshes four times a second. Only query a newly selected song.
         if (Objects.equals(id, favoriteSongId)) return;
         favoriteSongId = id;
         favorite = false;
-        if (id != null && user != null && user.getId() != null) {
+        if (available) {
             try {
                 favorite = Factory.INSTANCE.getFavoriteSongService().isFavorite(user.getId(), id);
             } catch (RuntimeException error) {
-                LOG.log(Level.WARNING, "Could not load favorite", error);
-                favoriteButton.setDisable(true);
+                LOG.log(Level.WARNING, "Could not read favorite", error);
             }
         }
         renderFavorite();
@@ -526,36 +519,42 @@ public class MainController {
     }
 
     @FXML private void toggleFavorite() {
-        Long id = playback.songId();
-        if (id == null || user == null) return;
+        if (disposed || user == null || user.getId() == null) return;
+        Long songId = playback.songId();
+        if (songId == null) return;
         try {
             var service = Factory.INSTANCE.getFavoriteSongService();
-            if (service.isFavorite(user.getId(), id)) service.removeFavorite(user.getId(), id);
-            else service.addFavorite(user.getId(), id);
-            favorite = service.isFavorite(user.getId(), id);
-            favoriteSongId = id;
+            long userId = user.getId();
+            if (service.isFavorite(userId, songId)) {
+                service.removeFavorite(userId, songId);
+                favorite = false;
+            } else {
+                service.addFavorite(userId, songId);
+                favorite = true;
+            }
             renderFavorite();
             loadRecommendations();
         } catch (RuntimeException error) {
-            LOG.log(Level.WARNING, "Favorite operation failed", error);
-            showError(updateText("favorites"), sk.upjs.ics.ui.UiText.error(error));
+            LOG.log(Level.WARNING, "Could not update favorite", error);
+            showError(updateText("favorites"), UiText.error(error));
         }
     }
 
     private void updateAddToPlaylistButton() {
-        addToPlaylistButton.setDisable(playlistAddBusy || user == null || user.getId() == null
-                || playback.songId() == null);
+        addToPlaylistButton.setDisable(user == null || user.getId() == null || playback.songId() == null);
     }
 
     @FXML private void handleAddToPlaylist() {
-        if (disposed || playlistAddBusy || user == null || user.getId() == null) return;
+        if (disposed || user == null || user.getId() == null) return;
         // Capture the resolved PostgreSQL ID, not the Jamendo ID. The queue may advance
         // while the chooser is open, but the operation must still add this exact song.
         Long songId = playback.songId();
         if (songId == null) return;
         long userId = user.getId();
         String title = currentTrackTitleLabel.getText();
-        runPlaylistTask(() -> Factory.INSTANCE.getPlaylistService().getUserPlaylists(userId), playlists -> {
+        try {
+            var service = Factory.INSTANCE.getPlaylistService();
+            List<Playlist> playlists = service.getUserPlaylists(userId);
             if (playlists.isEmpty()) {
                 Alert notice = new Alert(Alert.AlertType.INFORMATION);
                 WindowFrame.style(notice);
@@ -567,62 +566,17 @@ public class MainController {
                 notice.showAndWait();
                 return;
             }
-            Dialog<Playlist> dialog = new Dialog<>();
-            dialog.initOwner(centerContent.getScene().getWindow());
-            WindowFrame.style(dialog);
-            dialog.setTitle(LanguageManager.text("search.add"));
-            dialog.setHeaderText(updateText("playlist.choose") + ": " + title);
-            ListView<Playlist> list = new ListView<>();
-            list.getItems().setAll(playlists);
-            list.setPrefHeight(Math.min(320, Math.max(100, playlists.size() * 42.0)));
-            list.setCellFactory(view -> new ListCell<>() {
-                @Override protected void updateItem(Playlist item, boolean empty) {
-                    super.updateItem(item, empty);
-                    setText(empty || item == null ? null : item.getName()
-                            + (item.isPublic() ? " | " + LanguageManager.text("search.public") : ""));
-                }
-            });
-            list.getSelectionModel().selectFirst();
-            dialog.getDialogPane().setContent(list);
-            ButtonType add = new ButtonType(LanguageManager.text("search.add"), ButtonBar.ButtonData.OK_DONE);
-            ButtonType cancel = new ButtonType(LanguageManager.text("common.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
-            dialog.getDialogPane().getButtonTypes().setAll(add, cancel);
-            dialog.getDialogPane().lookupButton(add).disableProperty()
-                    .bind(list.getSelectionModel().selectedItemProperty().isNull());
-            dialog.setResultConverter(button -> button == add ? list.getSelectionModel().getSelectedItem() : null);
-            dialog.showAndWait().ifPresent(playlist -> {
-                if (disposed) return;
-                playerStatus.setText(sk.upjs.ics.ui.UiText.text("search.adding"));
-                runPlaylistTask(() -> {
-                    Factory.INSTANCE.getPlaylistService().addSong(userId, playlist.getId(), songId);
-                    return playlist.getName();
-                }, name -> playerStatus.setText(sk.upjs.ics.ui.UiText.text("search.addedTo", name)));
-            });
-        });
-    }
-
-    private <T> void runPlaylistTask(Callable<T> action, Consumer<T> success) {
-        playlistAddBusy = true;
-        updateAddToPlaylistButton();
-        Task<T> task = new Task<>() {
-            @Override protected T call() throws Exception { return action.call(); }
-        };
-        task.setOnSucceeded(event -> {
-            playlistAddBusy = false;
-            if (disposed) return;
-            updateAddToPlaylistButton();
-            success.accept(task.getValue());
-        });
-        task.setOnFailed(event -> {
-            playlistAddBusy = false;
-            if (disposed) return;
-            updateAddToPlaylistButton();
-            LOG.log(Level.WARNING, "Could not add current track to playlist", task.getException());
-            showError(LanguageManager.text("search.add"), sk.upjs.ics.ui.UiText.error(task.getException()));
-        });
-        Thread thread = new Thread(task, "player-playlist");
-        thread.setDaemon(true);
-        thread.start();
+            var choice = PlaylistController.choosePlaylist(centerContent.getScene().getWindow(), title, playlists);
+            if (choice.isEmpty() || disposed) return;
+            Playlist playlist = choice.get();
+            boolean added = service.addSong(userId, playlist.getId(), songId);
+            playerStatus.setText(added
+                    ? UiText.text("search.addedTo", playlist.getName())
+                    : LanguageManager.text("playlist.alreadyContains", playlist.getName()));
+        } catch (RuntimeException error) {
+            LOG.log(Level.WARNING, "Could not add current track to playlist", error);
+            showError(LanguageManager.text("search.add"), UiText.error(error));
+        }
     }
 
     private void playQueued(SearchResult result) {
@@ -649,9 +603,15 @@ public class MainController {
 
     private void refreshHome() {
         if (disposed || user == null || user.getId() == null) return;
-        long userId = user.getId();
         loadRecommendations();
-        loadHome(collectionItems, () -> Factory.INSTANCE.getPlaylistService().getUserPlaylists(userId), playlists -> {
+        loadCollection();
+        loadRecent();
+        loadDiscover();
+    }
+
+    private void loadCollection() {
+        try {
+            var playlists = Factory.INSTANCE.getPlaylistService().getUserPlaylists(user.getId());
             collectionItems.getChildren().clear();
             Button favorites = homeButton(updateText("favorites"), () -> openPlaylists(null, true));
             favorites.setGraphic(Icons.create(Symbol.HEART));
@@ -659,59 +619,56 @@ public class MainController {
             for (Playlist playlist : playlists) {
                 collectionItems.getChildren().add(homeButton(playlist.getName(), () -> openPlaylists(playlist)));
             }
-        });
-        loadHome(discoverItems, () -> Factory.INSTANCE.getDiscoverService().getDailySelection(userId, 5, false),
-                selection -> {
-                    showTracks(discoverItems, selection.tracks(), "home.noDiscover");
-                    if (selection.offline()) {
-                        var bundle = LanguageManager.bundle("sk.upjs.ics.discover");
-                        boolean empty = selection.tracks().isEmpty();
-                        Label notice = new Label(bundle.getString(empty ? "offlineEmpty" : "offline"));
-                        notice.setWrapText(true);
-                        if (empty) discoverItems.getChildren().clear();
-                        discoverItems.getChildren().add(notice);
-                    }
-                });
-        loadRecent();
+        } catch (RuntimeException error) {
+            homeError(collectionItems, error);
+        }
+    }
+
+    private void loadDiscover() {
+        try {
+            var selection = Factory.INSTANCE.getDiscoverService().getDailySelection(user.getId(), 5, false);
+            showTracks(discoverItems, selection.tracks(), "home.noDiscover");
+            if (selection.offline()) {
+                var bundle = LanguageManager.bundle("sk.upjs.ics.discover");
+                boolean empty = selection.tracks().isEmpty();
+                Label notice = new Label(bundle.getString(empty ? "offlineEmpty" : "offline"));
+                notice.setWrapText(true);
+                if (empty) discoverItems.getChildren().clear();
+                discoverItems.getChildren().add(notice);
+            }
+        } catch (InterruptedException | RuntimeException error) {
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            homeError(discoverItems, error);
+        }
     }
 
     private void loadRecommendations() {
         if (disposed || user == null || user.getId() == null) return;
-        long userId = user.getId();
-        loadHome(recommendationItems, () -> describe(
-                Factory.INSTANCE.getRecommendationService().getRecommendations(userId, 5)),
-                tracks -> showTracks(recommendationItems, tracks, "home.noRecommendations"));
+        try {
+            List<Song> songs = Factory.INSTANCE.getRecommendationService().getRecommendations(user.getId(), 5);
+            showTracks(recommendationItems, describe(songs), "home.noRecommendations");
+        } catch (RuntimeException error) {
+            homeError(recommendationItems, error);
+        }
     }
 
     private void loadRecent() {
         if (disposed || user == null || user.getId() == null) return;
-        long userId = user.getId();
-        loadHome(recentItems, () -> describe(Factory.INSTANCE.getPlaybackHistoryService().recentSongs(userId, 5)),
-                tracks -> showTracks(recentItems, tracks, "home.noHistory"));
+        try {
+            List<Song> songs = Factory.INSTANCE.getPlaybackHistoryService().recentSongs(user.getId(), 5);
+            showTracks(recentItems, describe(songs), "home.noHistory");
+        } catch (RuntimeException error) {
+            homeError(recentItems, error);
+        }
     }
 
     private List<SearchResult> describe(List<Song> songs) {
         return Factory.INSTANCE.getSearchService().describeAll(songs);
     }
 
-    private <T> void loadHome(VBox section, Callable<T> query, Consumer<T> render) {
-        Task<T> task = new Task<>() {
-            @Override protected T call() throws Exception { return query.call(); }
-        };
-        Task<?> previous = homeLoads.put(section, task);
-        if (previous != null) previous.cancel();
-        if (section.getChildren().isEmpty()) homeMessage(section, "home.loading");
-        task.setOnSucceeded(e -> {
-            if (homeLoads.remove(section, task)) render.accept(task.getValue());
-        });
-        task.setOnFailed(e -> {
-            if (!homeLoads.remove(section, task)) return;
-            LOG.log(Level.WARNING, "Could not load home section", task.getException());
-            homeMessage(section, "home.failed");
-        });
-        Thread thread = new Thread(task, "home-content");
-        thread.setDaemon(true);
-        thread.start();
+    private void homeError(VBox section, Exception error) {
+        LOG.log(Level.WARNING, "Could not load home section", error);
+        homeMessage(section, "home.failed");
     }
 
     private void homeMessage(VBox box, String key) {
@@ -747,8 +704,6 @@ public class MainController {
         disposed = true;
         if (watchedScene != null) watchedScene.windowProperty().removeListener(windowListener);
         if (watchedWindow != null) watchedWindow.removeEventHandler(WindowEvent.WINDOW_HIDDEN, hiddenHandler);
-        homeLoads.values().forEach(task -> task.cancel());
-        homeLoads.clear();
         if (timer != null) timer.stop();
         if (queueSlide != null) queueSlide.stop();
         disposeCenterControllers();
@@ -790,7 +745,7 @@ public class MainController {
             stage.setScene(WindowFrame.formScene(stage, view));
             stage.setOnHidden(event -> refreshHome());
             stage.show();
-        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("account.windowFailed"), sk.upjs.ics.ui.UiText.error(e)); }
+        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("account.windowFailed"), UiText.error(e)); }
     }
 
     @FXML private void handleOpenPlaylists() { openPlaylists(null); }
@@ -804,21 +759,22 @@ public class MainController {
             Parent view = loader.load();
             PlaylistController controller = loader.getController();
             controller.setOnPlay(this::playPlaylistTrack);
-            controller.setUser(user);
-            if (favorites) controller.showFavorites();
-            else if (selected != null) controller.selectPlaylist(selected);
+            controller.setUser(user, selected, favorites);
             Stage stage = new Stage(WindowFrame.stageStyle());
             stage.setTitle(LanguageManager.text("app.playlists.title"));
             stage.initOwner(userAvatarButton.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
             stage.setScene(WindowFrame.scene(stage, view));
             stage.setOnHidden(event -> {
+                if (disposed) return;
                 favoriteSongId = null;
+                favorite = false;
+                renderFavorite();
                 refreshFavorite();
                 refreshHome();
             });
             stage.show();
-        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.playlistsUnavailable"), sk.upjs.ics.ui.UiText.error(e)); }
+        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.playlistsUnavailable"), UiText.error(e)); }
     }
 
     private void showEasterEgg() {
@@ -866,7 +822,7 @@ public class MainController {
             centerContent.getChildren().setAll(view);
             updateNavigation(false, false);
             controller.search(query);
-        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.searchUnavailable"), sk.upjs.ics.ui.UiText.error(e)); }
+        } catch (IOException | RuntimeException e) { showError(LanguageManager.text("main.searchUnavailable"), UiText.error(e)); }
     }
 
     @FXML private void handleDiscover() {

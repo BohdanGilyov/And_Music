@@ -5,6 +5,7 @@ import sk.upjs.ics.model.SearchResult;
 import sk.upjs.ics.model.Song;
 
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 
@@ -23,6 +24,20 @@ public class PlaybackService {
     }
 
     public record PreparedTrack(long songId, String audioSource, Integer durationSeconds) { }
+
+    // Match prepare(): a stored local path takes priority over an online URL.
+    static boolean hasAudio(Song song) {
+        String local = song.getLocalAudioPath();
+        if (local == null || local.isBlank()) {
+            return song.getAudioUrl() != null && !song.getAudioUrl().isBlank();
+        }
+        try {
+            Path path = Path.of(local);
+            return Files.isRegularFile(path) && Files.isReadable(path);
+        } catch (InvalidPathException | SecurityException invalid) {
+            return false;
+        }
+    }
 
     public Song resolveSong(long userId, SearchResult result) throws SQLException {
         if (result == null) throw new IllegalArgumentException("Select a track.");

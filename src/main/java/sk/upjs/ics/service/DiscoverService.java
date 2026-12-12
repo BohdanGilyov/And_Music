@@ -7,9 +7,6 @@ import sk.upjs.ics.api.MusicTags;
 import sk.upjs.ics.model.*;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -171,14 +168,6 @@ public class DiscoverService {
 
     private static boolean hasText(String text) { return text != null && !text.isBlank(); }
 
-    private static boolean hasAudio(Song song) {
-        if (!hasText(song.getLocalAudioPath())) return hasText(song.getAudioUrl());
-        try {
-            Path path = Path.of(song.getLocalAudioPath());
-            return Files.isRegularFile(path) && Files.isReadable(path);
-        } catch (InvalidPathException | SecurityException invalid) { return false; }
-    }
-
     private static final class DailyState {
         final ReentrantLock lock = new ReentrantLock();
         LocalDate day;
@@ -245,7 +234,7 @@ public class DiscoverService {
         }
 
         boolean allowedLocal(Song song) {
-            return song != null && song.isPublic() && !excluded.contains(song.getId()) && hasAudio(song);
+            return song != null && song.isPublic() && !excluded.contains(song.getId()) && PlaybackService.hasAudio(song);
         }
 
         boolean allowed(SearchResult track) {
@@ -253,7 +242,7 @@ public class DiscoverService {
             if (track.jamendoId() == null || !track.playable()) return false;
             Song saved = known(track.jamendoId());
             return saved == null || (saved.isPublic() && !excluded.contains(saved.getId())
-                    && (!hasText(saved.getLocalAudioPath()) || hasAudio(saved)));
+                    && (!hasText(saved.getLocalAudioPath()) || PlaybackService.hasAudio(saved)));
         }
 
         private Song known(long remoteId) {

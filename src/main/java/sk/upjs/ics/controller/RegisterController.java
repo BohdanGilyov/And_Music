@@ -10,6 +10,7 @@ import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.User;
+import sk.upjs.ics.service.RegisterService;
 import sk.upjs.ics.ui.LanguageManager;
 
 public class RegisterController {
@@ -28,6 +29,19 @@ public class RegisterController {
 
     @FXML
     private Label messageLabel;
+
+    @FXML
+    private void initialize() {
+        usernameField.setTextFormatter(new javafx.scene.control.TextFormatter<String>(change -> {
+            String name = change.getControlNewText();
+            if (name.codePointCount(0, name.length()) <= RegisterService.MAX_USERNAME_LENGTH) {
+                messageLabel.setText("");
+                return change;
+            }
+            messageLabel.setText(LanguageManager.text("register.validation.usernameLong"));
+            return null;
+        }));
+    }
 
     @FXML
     private void handleCreateAccount() {
@@ -52,16 +66,18 @@ public class RegisterController {
 
         User registeredUser;
         try {
-            registeredUser = Factory.INSTANCE.getRegisterService()
-                    .register(username, email, password);
-        } catch (IllegalArgumentException e) {
-            messageLabel.setText(localizeRegistrationError(e.getMessage()));
+            registeredUser = Factory.INSTANCE.getRegisterService().register(username, email, password);
+        } catch (IllegalArgumentException error) {
+            messageLabel.setText(localizeRegistrationError(error.getMessage()));
             return;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException error) {
             messageLabel.setText(LanguageManager.text("database.unavailable"));
             return;
         }
+        showRegistered(registeredUser);
+    }
 
+    private void showRegistered(User registeredUser) {
         if (registeredUser == null) {
             messageLabel.setText(LanguageManager.text("register.error.failed"));
             return;
@@ -91,6 +107,7 @@ public class RegisterController {
     private String localizeRegistrationError(String message) {
         String key = switch (message == null ? "" : message) {
             case "Username must not be empty." -> "register.validation.usernameRequired";
+            case "Username is too long." -> "register.validation.usernameLong";
             case "Invalid email address." -> "register.validation.emailInvalid";
             case "Email must not be empty." -> "register.validation.emailRequired";
             case "Password must not be empty." -> "register.validation.passwordRequired";

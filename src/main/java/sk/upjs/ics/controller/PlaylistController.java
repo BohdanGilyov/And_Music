@@ -5,6 +5,8 @@ import sk.upjs.ics.ui.WindowFrame;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Dialog;
+import javafx.stage.Window;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -123,6 +125,33 @@ public class PlaylistController {
         this.onPlay = Objects.requireNonNull(onPlay);
     }
 
+    // The search page and the player use the same playlist picker.
+    static Optional<Playlist> choosePlaylist(Window owner, String title, List<Playlist> playlists) {
+        Dialog<Playlist> dialog = new Dialog<>();
+        dialog.initOwner(owner);
+        WindowFrame.style(dialog);
+        dialog.setTitle(LanguageManager.text("search.add"));
+        dialog.setHeaderText(sk.upjs.ics.ui.MusicUpdateText.text("playlist.choose") + ": " + title);
+        ListView<Playlist> list = new ListView<>(FXCollections.observableArrayList(playlists));
+        list.setPrefHeight(Math.min(320, Math.max(100, playlists.size() * 42.0)));
+        list.setCellFactory(view -> new ListCell<>() {
+            @Override protected void updateItem(Playlist item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.getName()
+                        + (item.isPublic() ? " | " + LanguageManager.text("search.public") : ""));
+            }
+        });
+        list.getSelectionModel().selectFirst();
+        dialog.getDialogPane().setContent(list);
+        ButtonType add = new ButtonType(LanguageManager.text("search.add"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType(LanguageManager.text("common.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().setAll(add, cancel);
+        dialog.getDialogPane().lookupButton(add).disableProperty()
+                .bind(list.getSelectionModel().selectedItemProperty().isNull());
+        dialog.setResultConverter(button -> button == add ? list.getSelectionModel().getSelectedItem() : null);
+        return dialog.showAndWait();
+    }
+
     @FXML public void showFavorites() {
         if (!hasSavedUser()) return;
         playlistListView.getSelectionModel().clearSelection();
@@ -134,13 +163,12 @@ public class PlaylistController {
         saveButton.setDisable(true);
         deleteButton.setDisable(true);
         try {
-            songListView.getItems().setAll(Factory.INSTANCE.getFavoriteSongService().getFavorites(user.getId()));
+            List<Song> favorites = Factory.INSTANCE.getFavoriteSongService().getFavorites(user.getId());
+            songListView.getItems().setAll(favorites);
             songListView.refresh();
             updateEmpty();
             statusLabel.setText(sk.upjs.ics.ui.MusicUpdateText.text("favorites"));
         } catch (RuntimeException error) {
-            songListView.getItems().clear();
-            updateEmpty();
             showOperationError(error);
         }
     }
@@ -154,18 +182,20 @@ public class PlaylistController {
 
     private void removeSong(Song song) {
         if (!hasSavedUser()) return;
+        Playlist selected = playlistListView.getSelectionModel().getSelectedItem();
+        if (!favoritesView && selected == null) return;
         try {
             if (favoritesView) {
                 Factory.INSTANCE.getFavoriteSongService().removeFavorite(user.getId(), song.getId());
             } else {
-                Playlist selected = playlistListView.getSelectionModel().getSelectedItem();
-                if (selected == null) return;
                 playlistService.removeSong(user.getId(), selected.getId(), song.getId());
             }
             songListView.getItems().remove(song);
             updateEmpty();
             statusLabel.setText(sk.upjs.ics.ui.MusicUpdateText.text("playlist.removed"));
-        } catch (RuntimeException error) { showOperationError(error); }
+        } catch (RuntimeException error) {
+            showOperationError(error);
+        }
     }
 
     @FXML private void handlePlaySong() {
@@ -175,7 +205,7 @@ public class PlaylistController {
     private void playSong(Song song) {
         if (song == null || onPlay == null) return;
         try {
-            var tracks = Factory.INSTANCE.getSearchService().describeAll(songListView.getItems());
+            List<SearchResult> tracks = Factory.INSTANCE.getSearchService().describeAll(songListView.getItems());
             var track = tracks.stream().filter(item -> song.getId().equals(item.songId())).findFirst().orElse(null);
             if (track == null || !track.playable()) {
                 statusLabel.setText(LanguageManager.text("player.failed.detail"));
@@ -183,52 +213,40 @@ public class PlaylistController {
             }
             onPlay.accept(track, tracks);
             handleClose();
-        } catch (RuntimeException e) { showOperationError(e); }
+        } catch (RuntimeException error) {
+            showOperationError(error);
+        }
     }
 
-    public void setUser(User user) {
+    public void setUser(User user, Playlist initial, boolean favorites) {
         this.user = user;
-        loadPlaylists();
+        loadPlaylists(initial, favorites, null);
     }
 
     @FXML
     private void handleCreatePlaylist() {
-        if (!hasSavedUser()) {
-            return;
-        }
-
+        if (!hasSavedUser()) return;
+        String name = newPlaylistNameField.getText();
         try {
-            Playlist created = playlistService.createPlaylist(
-                    user.getId(), newPlaylistNameField.getText());
+            Playlist created = playlistService.createPlaylist(user.getId(), name);
             newPlaylistNameField.clear();
-            loadPlaylists();
-            selectPlaylist(created);
-            statusLabel.setText(LanguageManager.text("playlist.created"));
-        } catch (IllegalArgumentException | IllegalStateException
-                 | UnsupportedOperationException e) {
-            showOperationError(e);
+            loadPlaylists(created, false, "playlist.created");
+        } catch (RuntimeException error) {
+            showOperationError(error);
         }
     }
 
     @FXML
     private void handleSavePlaylist() {
         Playlist selected = playlistListView.getSelectionModel().getSelectedItem();
-        if (selected == null || !hasSavedUser()) {
-            return;
-        }
-
+        if (selected == null || !hasSavedUser()) return;
+        String name = playlistNameField.getText();
+        boolean visible = publicCheckBox.isSelected();
         try {
-            Playlist updated = playlistService.updatePlaylist(
-                    user.getId(),
-                    selected.getId(),
-                    playlistNameField.getText(),
-                    publicCheckBox.isSelected());
-            loadPlaylists();
-            selectPlaylist(updated);
-            statusLabel.setText(LanguageManager.text("playlist.saved"));
-        } catch (IllegalArgumentException | IllegalStateException
-                 | UnsupportedOperationException e) {
-            showOperationError(e);
+            Playlist updated = playlistService.updatePlaylist(user.getId(), selected.getId(), name, visible);
+            loadPlaylists(updated, false, "playlist.saved");
+        } catch (RuntimeException error) {
+            showOperationError(error);
         }
     }
 
@@ -255,11 +273,9 @@ public class PlaylistController {
 
         try {
             playlistService.deletePlaylist(user.getId(), selected.getId());
-            loadPlaylists();
-            statusLabel.setText(LanguageManager.text("playlist.deleted"));
-        } catch (IllegalArgumentException | IllegalStateException
-                 | UnsupportedOperationException e) {
-            showOperationError(e);
+            loadPlaylists(null, false, "playlist.deleted");
+        } catch (RuntimeException error) {
+            showOperationError(error);
         }
     }
 
@@ -269,24 +285,18 @@ public class PlaylistController {
         stage.close();
     }
 
-    private void loadPlaylists() {
-        if (!hasSavedUser()) {
-            playlistListView.setItems(FXCollections.observableArrayList());
-            statusLabel.setText(LanguageManager.text("playlist.savedUserRequired"));
-            return;
-        }
-
+    private void loadPlaylists(Playlist initial, boolean favorites, String message) {
+        if (!hasSavedUser()) return;
         try {
-            playlistListView.setItems(FXCollections.observableArrayList(
-                    playlistService.getUserPlaylists(user.getId())));
-            if (playlistListView.getItems().isEmpty()) {
-                statusLabel.setText(LanguageManager.text("playlist.none"));
-            } else {
-                statusLabel.setText(LanguageManager.text("playlist.select"));
-            }
-        } catch (UnsupportedOperationException e) {
-            playlistListView.setItems(FXCollections.observableArrayList());
-            statusLabel.setText(LanguageManager.text("playlist.storageUnavailable"));
+            List<Playlist> playlists = playlistService.getUserPlaylists(user.getId());
+            playlistListView.getSelectionModel().clearSelection();
+            playlistListView.setItems(FXCollections.observableArrayList(playlists));
+            statusLabel.setText(LanguageManager.text(playlists.isEmpty() ? "playlist.none" : "playlist.select"));
+            if (favorites) showFavorites();
+            else if (initial != null) selectPlaylist(initial);
+            if (message != null) statusLabel.setText(LanguageManager.text(message));
+        } catch (RuntimeException error) {
+            showOperationError(error);
         }
     }
 
@@ -310,20 +320,13 @@ public class PlaylistController {
 
         playlistNameField.setText(playlist.getName());
         publicCheckBox.setSelected(playlist.isPublic());
+        statusLabel.setText(LanguageManager.text("playlist.editing", playlist.getName()));
         try {
-            songListView.setItems(FXCollections.observableArrayList(
-                    playlistService.getPlaylistSongs(user.getId(), playlist.getId())));
-            boolean noSongs = songListView.getItems().isEmpty();
-            songsEmptyLabel.setVisible(noSongs);
-            songsEmptyLabel.setManaged(noSongs);
-            songsEmptyLabel.setText(LanguageManager.text("playlist.noSongs"));
-            statusLabel.setText(LanguageManager.text("playlist.editing", playlist.getName()));
-        } catch (UnsupportedOperationException e) {
-            songsEmptyLabel.setText(LanguageManager.text("playlist.songsUnavailable"));
-            statusLabel.setText(LanguageManager.text("playlist.loadSongsFailed"));
-        } catch (IllegalArgumentException e) {
-            songsEmptyLabel.setText(sk.upjs.ics.ui.UiText.error(e));
-            statusLabel.setText(LanguageManager.text("playlist.loadSongsFailed"));
+            List<Song> songs = playlistService.getPlaylistSongs(user.getId(), playlist.getId());
+            songListView.getItems().setAll(songs);
+            updateEmpty();
+        } catch (RuntimeException error) {
+            showOperationError(error);
         }
     }
 
@@ -344,7 +347,7 @@ public class PlaylistController {
         }
     }
 
-    private void showOperationError(RuntimeException error) {
+    private void showOperationError(Throwable error) {
         statusLabel.setText(sk.upjs.ics.ui.UiText.error(error));
         java.util.logging.Logger.getLogger(PlaylistController.class.getName())
                 .log(java.util.logging.Level.WARNING, "Playlist operation failed", error);

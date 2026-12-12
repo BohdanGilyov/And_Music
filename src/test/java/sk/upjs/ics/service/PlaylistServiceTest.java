@@ -50,7 +50,8 @@ class PlaylistServiceTest extends ServiceTestBase {
         PlaylistService service = factory.getPlaylistService();
         Playlist playlist = service.createPlaylist(owner.getId(), uniqueName());
 
-        service.addSong(owner.getId(), playlist.getId(), song.getId());
+        assertTrue(service.addSong(owner.getId(), playlist.getId(), song.getId()));
+        assertFalse(service.addSong(owner.getId(), playlist.getId(), song.getId()));
 
         assertEquals(1, service.getPlaylistSongs(owner.getId(), playlist.getId()).size());
     }

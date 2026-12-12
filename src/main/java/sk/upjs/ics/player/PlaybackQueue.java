@@ -6,6 +6,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Playback order independent of JavaFX. A queue is a snapshot of the selected playlist. */
 public final class PlaybackQueue {
@@ -13,6 +15,8 @@ public final class PlaybackQueue {
     private final Random random;
     private List<SearchResult> original = List.of();
     private final List<SearchResult> order = new ArrayList<>();
+    // A chain of failures must terminate even when the playlist is repeating.
+    private final Set<SearchResult> failed = new HashSet<>();
     private int index = -1;
     private boolean playlist;
     private Mode mode = Mode.OFF;
@@ -22,6 +26,7 @@ public final class PlaybackQueue {
 
     public void start(SearchResult selected, List<SearchResult> tracks, boolean playlist) {
         Objects.requireNonNull(selected);
+        failed.clear();
         this.playlist = playlist;
         original = tracks.stream().filter(SearchResult::playable).distinct().toList();
         if (!original.contains(selected)) original = List.of(selected);
@@ -58,13 +63,31 @@ public final class PlaybackQueue {
     public SearchResult current() { return index < 0 || index >= order.size() ? null : order.get(index); }
     public SearchResult select(int position) {
         if (position < 0 || position >= order.size()) return null;
+        failed.clear();
         index = position;
         return current();
     }
     public boolean hasNext() { return index >= 0 && (index + 1 < order.size() || loops()); }
     public boolean hasPrevious() { return index > 0 || (index == 0 && loops()); }
     private boolean loops() { return !order.isEmpty() && (mode == Mode.ALL || mode == Mode.SHUFFLE); }
+    /** Skip broken tracks once each, including in repeat-one mode. Do not reshuffle mid-recovery. */
+    public SearchResult afterFailure() {
+        if (current() == null) return null;
+        failed.add(current());
+        int count = loops() ? order.size() - 1 : order.size() - index - 1;
+        for (int step = 1; step <= count; step++) {
+            int candidate = (index + step) % order.size();
+            if (!failed.contains(order.get(candidate))) {
+                index = candidate;
+                return current();
+            }
+        }
+        failed.clear();
+        return null;
+    }
+
     public SearchResult next(boolean automatic) {
+        failed.clear();
         if (automatic && mode == Mode.ONE) return current();
         if (index < 0) return null;
         if (index + 1 < order.size()) return select(index + 1);
