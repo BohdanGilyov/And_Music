@@ -131,7 +131,7 @@ class DiscoverOnlineTest extends ServiceTestBase {
         assertFalse(fallback.requests.isEmpty());
     }
 
-    @Test void apiFailureIsReportedAndCanBeRetried() throws Exception {
+    @Test void offlineSelectionDoesNotPreventRetry() throws Exception {
         long userId = newUser().getId();
         FakeJamendo good = new FakeJamendo();
         JamendoDAO broken = new JamendoDAO() {
@@ -142,8 +142,35 @@ class DiscoverOnlineTest extends ServiceTestBase {
         };
         JamendoDAO[] current = {broken};
         DiscoverService service = new DiscoverService(() -> current[0]);
-        assertThrows(IOException.class, () -> service.getDailyTracks(userId, DAY, 20, false));
+        var fallback = service.getDailySelection(userId, 20, false);
+        assertTrue(fallback.offline());
+        assertTrue(fallback.tracks().isEmpty());
         current[0] = good;
-        assertEquals(20, service.getDailyTracks(userId, DAY, 20, false).size());
+        var recovered = service.getDailySelection(userId, 20, false);
+        assertFalse(recovered.offline());
+        assertEquals(20, recovered.tracks().size());
+    }
+
+    @Test void missingKeyUsesPlayableLocalTracksOnly(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws Exception {
+        var owner = newMusician();
+        var artist = newArtist(owner);
+        var listener = newUser();
+        var music = java.nio.file.Files.write(dir.resolve("track.mp3"), AudioStorageServiceTest.mp3Header());
+        var fresh = newSong(owner, artist, true);
+        var privateSong = newSong(owner, artist, false);
+        var played = newSong(owner, artist, true);
+        var favorite = newSong(owner, artist, true);
+        for (var song : List.of(fresh, privateSong, played, favorite)) {
+            song.setLocalAudioPath(music.toString());
+            factory.getSongDAO().update(song);
+        }
+        factory.getPlaybackHistoryService().startPlayback(listener.getId(), played.getId());
+        factory.getFavoriteSongService().addFavorite(listener.getId(), favorite.getId());
+        var service = new DiscoverService(() -> { throw new IllegalStateException("No key"); });
+        var result = service.getDailySelection(listener.getId(), 5, false);
+        assertTrue(result.offline());
+        assertEquals(List.of(fresh.getId()), result.tracks().stream().map(SearchResult::songId).toList());
+        assertEquals(result.tracks(), service.getDailyTracks(listener.getId(), 20, true));
     }
 }

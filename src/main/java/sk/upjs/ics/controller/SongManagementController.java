@@ -105,14 +105,14 @@ public class SongManagementController {
             @Override
             protected void updateItem(Mood mood, boolean empty) {
                 super.updateItem(mood, empty);
-                setText(empty || mood == null ? null : mood.getName());
+                setText(empty || mood == null ? null : UiText.moodName(mood));
             }
         });
         moodComboBox.setButtonCell(new ListCell<>() {
             @Override
             protected void updateItem(Mood mood, boolean empty) {
                 super.updateItem(mood, empty);
-                setText(empty || mood == null ? null : mood.getName());
+                setText(empty || mood == null ? null : UiText.moodName(mood));
             }
         });
 
@@ -297,18 +297,10 @@ public class SongManagementController {
 
         try {
             if (editingSong != null) {
-                // Editing existing song metadata.
-                songService.updateSong(
-                        user.getId(),
-                        editingSong.getId(),
-                        title,
-                        albumId,
-                        genreId,
-                        moodId,
-                        coverUrlField.getText(),
-                        publicCheckBox.isSelected());
-
-                statusLabel.setText(UiText.text("song.updated"));
+                uploadService.edit(user.getId(), editingSong.getId(),
+                        selectedMp3 == null ? null : selectedMp3.toPath(),
+                        title, albumId, genreId, moodId, duration,
+                        coverUrlField.getText(), publicCheckBox.isSelected());
             } else {
                 // A new song requires an MP3 file.
                 if (selectedMp3 == null) {
@@ -329,12 +321,12 @@ public class SongManagementController {
                         duration,
                         coverUrlField.getText(),
                         publicCheckBox.isSelected());
-
-                statusLabel.setText(UiText.text("song.uploaded"));
             }
 
+            String message = editingSong == null ? "song.uploaded" : "song.updated";
             loadAlbumsAndSongs(artist);
             clearForm();
+            statusLabel.setText(UiText.text(message));
 
         } catch (IOException | RuntimeException e) {
             showError(UiText.text("error.operation"), e);

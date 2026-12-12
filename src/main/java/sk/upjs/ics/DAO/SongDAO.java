@@ -4,7 +4,13 @@ import sk.upjs.ics.model.Song;
 import java.util.List;
 
 public interface SongDAO {
+    record Details(Song song, String artist, String album, String albumCover) { }
+
     List<Song> search(String query);
+    List<Details> searchWithDetails(String query, Long genreId, Long moodId);
+    List<Details> findDetailsByJamendoIds(List<Long> ids);
+    List<Details> findDetailsByIds(List<Long> ids);
+    Song findByIdForUpdate(long id);
     Song findById(Long id);
     Song findByJamendoId(long jamendoId);
     // Internal lookup includes private songs so Discover cannot reveal them as remote results.

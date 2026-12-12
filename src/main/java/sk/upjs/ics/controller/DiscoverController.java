@@ -15,6 +15,7 @@ import javafx.scene.layout.VBox;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.SearchResult;
 import sk.upjs.ics.model.User;
+import sk.upjs.ics.service.DiscoverService.Selection;
 
 import java.text.MessageFormat;
 import java.nio.file.Path;
@@ -37,7 +38,7 @@ public class DiscoverController {
 
     private User user;
     private Consumer<SearchResult> onPlay = track -> {};
-    private Task<List<SearchResult>> activeLoad;
+    private Task<Selection> activeLoad;
     private boolean disposed;
 
     public void setUser(User user) { this.user = user; }
@@ -61,9 +62,9 @@ public class DiscoverController {
         long userId = user.getId();
         statusLabel.setText(text("loading"));
         refreshButton.setDisable(true);
-        Task<List<SearchResult>> task = new Task<>() {
-            @Override protected List<SearchResult> call() throws Exception {
-                return Factory.INSTANCE.getDiscoverService().getDailyTracks(userId, DAILY_LIMIT, refresh);
+        Task<Selection> task = new Task<>() {
+            @Override protected Selection call() throws Exception {
+                return Factory.INSTANCE.getDiscoverService().getDailySelection(userId, DAILY_LIMIT, refresh);
             }
         };
         activeLoad = task;
@@ -71,8 +72,10 @@ public class DiscoverController {
             if (disposed || activeLoad != task) return;
             activeLoad = null;
             refreshButton.setDisable(false);
-            List<SearchResult> tracks = task.getValue();
-            statusLabel.setText(tracks.isEmpty() ? text("empty") : text("count", tracks.size()));
+            Selection selection = task.getValue();
+            List<SearchResult> tracks = selection.tracks();
+            if (selection.offline()) statusLabel.setText(text(tracks.isEmpty() ? "offlineEmpty" : "offline"));
+            else statusLabel.setText(tracks.isEmpty() ? text("empty") : text("count", tracks.size()));
             for (SearchResult track : tracks) tracksContainer.getChildren().add(createTrackRow(track));
         });
         task.setOnFailed(event -> {

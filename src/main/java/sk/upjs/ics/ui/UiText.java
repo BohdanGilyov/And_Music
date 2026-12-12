@@ -1,6 +1,9 @@
 package sk.upjs.ics.ui;
 
+import sk.upjs.ics.model.Mood;
+
 import java.text.MessageFormat;
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 /** Texts for dynamically created controls and operation states. */
@@ -14,6 +17,16 @@ public final class UiText {
         String pattern = bundle.getString(key);
         return args.length == 0 ? pattern : new MessageFormat(pattern, bundle.getLocale()).format(args);
     }
+
+    // Display labels only. Database values also serve as Jamendo tags.
+    public static String moodName(Mood mood) {
+        String name = mood.getName();
+        if (name == null) return "";
+        String key = "mood." + name.toLowerCase(Locale.ROOT);
+        ResourceBundle labels = bundle();
+        return labels.containsKey(key) ? labels.getString(key) : name;
+    }
+
     public static String error(Throwable error) {
         String message = error == null ? null : error.getMessage();
         if (error instanceof IllegalArgumentException && message != null) {

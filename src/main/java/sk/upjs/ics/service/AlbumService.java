@@ -5,7 +5,6 @@ import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.Album;
 import sk.upjs.ics.model.AlbumMatch;
 import sk.upjs.ics.model.SearchResult;
-import sk.upjs.ics.model.Song;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -49,19 +48,15 @@ public class AlbumService {
         var tracks = new ArrayList<SearchResult>();
         var externalIds = new HashSet<Long>();
         if (album.localId() != null) {
-            for (Song song : songs.findPublicByAlbumId(album.localId())) {
-                tracks.add(search.describe(song));
-                if (song.getJamendoId() != null) externalIds.add(song.getJamendoId());
+            tracks.addAll(search.describeAll(songs.findPublicByAlbumId(album.localId())));
+            for (var track : tracks) {
+                if (track.jamendoId() != null) externalIds.add(track.jamendoId());
             }
         }
         if (album.jamendoId() == null) return new SearchService.Results(tracks, false);
         try {
-            for (var remote : Factory.INSTANCE.getJamendoClient().albumTracks(album.jamendoId())) {
-                if (!externalIds.add(remote.id())) continue;
-                Song saved = songs.findByJamendoId(remote.id());
-                if (saved == null) tracks.add(SearchResult.remote(remote));
-                else if (saved.isPublic()) tracks.add(search.describe(saved));
-            }
+            var remote = Factory.INSTANCE.getJamendoClient().albumTracks(album.jamendoId());
+            search.appendRemote(tracks, externalIds, remote, null, null);
             return new SearchService.Results(tracks, false);
         } catch (IOException | IllegalStateException unavailable) {
             return new SearchService.Results(tracks, true);

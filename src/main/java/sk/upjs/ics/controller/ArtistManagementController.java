@@ -4,7 +4,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
+import javafx.stage.Screen;
 import java.io.IOException;
 import sk.upjs.ics.ui.WindowFrame;
 
@@ -271,6 +271,17 @@ public class ArtistManagementController {
             stage.initOwner(artistListView.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
             stage.setScene(WindowFrame.scene(stage, view));
+            // Fit the initial window to the monitor containing the artist window.
+            var owner = stage.getOwner();
+            var screen = Screen.getScreensForRectangle(owner.getX() + owner.getWidth() / 2,
+                    owner.getY() + owner.getHeight() / 2, 1, 1).stream()
+                    .findFirst().orElse(Screen.getPrimary()).getVisualBounds();
+            double width = Math.min(900, screen.getWidth() * 0.94);
+            double height = Math.min(860, screen.getHeight() * 0.90);
+            stage.setWidth(width);
+            stage.setHeight(height);
+            stage.setX(screen.getMinX() + (screen.getWidth() - width) / 2);
+            stage.setY(screen.getMinY() + (screen.getHeight() - height) / 2);
             stage.show();
 
         } catch (IOException | RuntimeException e) {

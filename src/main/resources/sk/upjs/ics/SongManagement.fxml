@@ -39,7 +39,7 @@
                         maxWidth="Infinity"/>
             </VBox>
 
-            <ScrollPane fitToWidth="true">
+            <ScrollPane fitToWidth="true" minHeight="0" minWidth="0">
                 <VBox spacing="10">
                     <padding>
                         <Insets top="10" right="15" bottom="10" left="10"/>

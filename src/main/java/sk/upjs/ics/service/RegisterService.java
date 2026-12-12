@@ -6,7 +6,13 @@ import sk.upjs.ics.DAO.UserDAO;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.User;
 
+import java.util.regex.Pattern;
+
 public class RegisterService {
+    private static final String EMAIL_ATOM = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
+    private static final String DOMAIN_LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
+    private static final Pattern EMAIL = Pattern.compile(
+            EMAIL_ATOM + "(?:\\." + EMAIL_ATOM + ")*@(?:" + DOMAIN_LABEL + "\\.)+[A-Za-z]{2,63}");
 
     private final UserDAO userDAO = Factory.INSTANCE.getUserDAO();
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
@@ -54,6 +60,9 @@ public class RegisterService {
 
             username = username.trim();
             email = email.trim();
+            if (email.length() > 255 || email.indexOf('@') > 64 || !EMAIL.matcher(email).matches()) {
+                throw new IllegalArgumentException("Invalid email address.");
+            }
 
             // 2. Перевірка унікальності username
             if (userDAO.findByUsernameOrEmail(username) != null) {

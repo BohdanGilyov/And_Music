@@ -42,6 +42,7 @@ import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.SearchResult;
 import sk.upjs.ics.model.User;
 import sk.upjs.ics.player.PlaybackSession;
+import sk.upjs.ics.player.PlaybackQueue;
 import sk.upjs.ics.ui.Icons;
 import sk.upjs.ics.ui.Icons.Symbol;
 import sk.upjs.ics.ui.LanguageManager;
@@ -77,7 +78,7 @@ public class MainController {
     @FXML private Button favoriteButton;
     @FXML private Button addToPlaylistButton;
     private boolean playlistAddBusy;
-    private final sk.upjs.ics.player.PlaybackQueue queue = new sk.upjs.ics.player.PlaybackQueue();
+    private PlaybackQueue queue = new PlaybackQueue();
     private final Button previous = new Button();
     private final Button next = new Button();
     private final Button mode = new Button();
@@ -118,12 +119,8 @@ public class MainController {
     @FXML private void initialize() {
         ThemeManager.bindToggle(themeButton);
         initializeLanguageBox();
-        playback = new PlaybackSession(Factory.INSTANCE.getPlaybackService(), playerStatus::setText, () -> {
-            loadRecent();
-            loadRecommendations();
-        });
-        playback.setOnFinished(() -> playQueued(queue.next(true)));
-        playerStatus.setText(sk.upjs.ics.ui.UiText.text("state.ready"));
+        playback = new PlaybackSession(Factory.INSTANCE.getPlaybackService(), playerStatus::setText);
+        attachPlayer();
         installPlayerControls();
         timer = new Timeline(new KeyFrame(Duration.millis(250), event -> refreshPlayer()));
         timer.setCycleCount(Timeline.INDEFINITE);
@@ -134,6 +131,29 @@ public class MainController {
             if (scene != null) watchScene(scene);
         });
         if (centerContent.getScene() != null) watchScene(centerContent.getScene());
+        refreshPlayer();
+    }
+
+    private void attachPlayer() {
+        playback.attachView(playerStatus::setText, () -> {
+            loadRecent();
+            loadRecommendations();
+        }, () -> playQueued(queue.next(true)));
+    }
+
+    private void takeOverPlayer(MainController previousView) {
+        playback.close(); // the new controller has not started a track yet
+        playback = previousView.playback;
+        previousView.playback = null; // dispose() must not close the transferred player
+        queue = previousView.queue;
+        attachPlayer();
+        showingTrack = previousView.showingTrack;
+        if (showingTrack) {
+            currentTrackTitleLabel.setText(previousView.currentTrackTitleLabel.getText());
+            currentTrackArtistLabel.setText(previousView.currentTrackArtistLabel.getText());
+            trackCover.setImage(previousView.trackCover.getImage());
+        }
+        if (previousView.queueOpen) setQueueOpen(true);
         refreshPlayer();
     }
 
@@ -166,7 +186,6 @@ public class MainController {
         if (nextLanguage == null || nextLanguage.equals(previousLanguage)) return;
 
         // FXML resolves %resource keys when loading, so rebuild the view for the new language.
-        // Keep the logged-in user and volume. Replacing the scene ends the old playback session.
         Stage stage = (Stage) languageBox.getScene().getWindow();
         MainController replacement = null;
         Scene nextScene;
@@ -193,6 +212,7 @@ public class MainController {
             showError(LanguageManager.text("language.label"), LanguageManager.text("language.saveFailed"));
             return;
         }
+        replacement.takeOverPlayer(this);
         WindowFrame.replaceScene(stage, nextScene, stage.getTitle());
         dispose();
     }
@@ -640,8 +660,18 @@ public class MainController {
                 collectionItems.getChildren().add(homeButton(playlist.getName(), () -> openPlaylists(playlist)));
             }
         });
-        loadHome(discoverItems, () -> Factory.INSTANCE.getDiscoverService().getDailyTracks(userId, 5, false),
-                tracks -> showTracks(discoverItems, tracks, "home.noDiscover"));
+        loadHome(discoverItems, () -> Factory.INSTANCE.getDiscoverService().getDailySelection(userId, 5, false),
+                selection -> {
+                    showTracks(discoverItems, selection.tracks(), "home.noDiscover");
+                    if (selection.offline()) {
+                        var bundle = LanguageManager.bundle("sk.upjs.ics.discover");
+                        boolean empty = selection.tracks().isEmpty();
+                        Label notice = new Label(bundle.getString(empty ? "offlineEmpty" : "offline"));
+                        notice.setWrapText(true);
+                        if (empty) discoverItems.getChildren().clear();
+                        discoverItems.getChildren().add(notice);
+                    }
+                });
         loadRecent();
     }
 
@@ -661,7 +691,7 @@ public class MainController {
     }
 
     private List<SearchResult> describe(List<Song> songs) {
-        return songs.stream().map(Factory.INSTANCE.getSearchService()::describe).toList();
+        return Factory.INSTANCE.getSearchService().describeAll(songs);
     }
 
     private <T> void loadHome(VBox section, Callable<T> query, Consumer<T> render) {

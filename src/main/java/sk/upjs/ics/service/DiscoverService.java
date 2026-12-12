@@ -39,13 +39,22 @@ public class DiscoverService {
         return recommendations.rank(userId, limit, Objects.requireNonNull(day, "day"));
     }
 
-    public List<SearchResult> getDailyTracks(long userId, int limit, boolean refresh)
-            throws IOException, InterruptedException {
-        return getDailyTracks(userId, LocalDate.now(), limit, refresh);
+    public record Selection(List<SearchResult> tracks, boolean offline) { }
+
+    public Selection getDailySelection(long userId, int limit, boolean refresh) throws InterruptedException {
+        return select(userId, LocalDate.now(), limit, refresh);
+    }
+
+    public List<SearchResult> getDailyTracks(long userId, int limit, boolean refresh) throws InterruptedException {
+        return getDailySelection(userId, limit, refresh).tracks();
     }
 
     List<SearchResult> getDailyTracks(long userId, LocalDate day, int limit, boolean refresh)
-            throws IOException, InterruptedException {
+            throws InterruptedException {
+        return select(userId, day, limit, refresh).tracks();
+    }
+
+    private Selection select(long userId, LocalDate day, int limit, boolean refresh) throws InterruptedException {
         Objects.requireNonNull(day, "day");
         if (limit < 1 || limit > DAILY_SIZE) throw new IllegalArgumentException("Limit must be between 1 and 20.");
         Factory.INSTANCE.getUserService().requireActiveUser(userId);
@@ -57,13 +66,23 @@ public class DiscoverService {
             if (!sameDay || refresh || state.tracks.stream().anyMatch(track -> !snapshot.allowed(track))) {
                 int generation = sameDay ? state.generation + (refresh ? 1 : 0) : 0;
                 List<SearchResult> previous = sameDay && refresh ? state.tracks : List.of();
-                List<SearchResult> next = build(userId, day, generation, snapshot, previous);
+                List<SearchResult> next;
+                try {
+                    next = build(userId, day, generation, snapshot, previous);
+                } catch (IOException unavailable) {
+                    checkInterrupted();
+                    // Do not cache a failed request for the whole day. Retry on the next load.
+                    state.day = null;
+                    var local = recommendations.rank(userId, limit, day,
+                            song -> hasText(song.getLocalAudioPath()) && snapshot.allowedLocal(song));
+                    return new Selection(Factory.INSTANCE.getSearchService().describeAll(local), true);
+                }
                 checkInterrupted();
                 state.day = day;
                 state.generation = generation;
                 state.tracks = next;
             }
-            return List.copyOf(state.tracks.subList(0, Math.min(limit, state.tracks.size())));
+            return new Selection(List.copyOf(state.tracks.subList(0, Math.min(limit, state.tracks.size()))), false);
         } finally {
             state.lock.unlock();
         }
@@ -77,12 +96,14 @@ public class DiscoverService {
         int offset = popularPage * PAGE_SIZE;
         int personalOffset = (generation % PAGE_COUNT) * PAGE_SIZE;
         int recentOffset = (int) Math.floorMod(seed + generation * 11L, PAGE_COUNT) * PAGE_SIZE;
-        JamendoDAO provider = jamendo.get();
-        List<SearchResult> local = new ArrayList<>();
-        for (Song song : getDailySongs(userId, day, 100)) {
-            checkInterrupted();
-            if (snapshot.allowedLocal(song)) local.add(Factory.INSTANCE.getSearchService().describe(song));
+        JamendoDAO provider;
+        try {
+            provider = jamendo.get();
+        } catch (IllegalStateException missingClientId) {
+            throw new IOException("Jamendo is not configured", missingClientId);
         }
+        var candidates = recommendations.rank(userId, 100, day, snapshot::allowedLocal);
+        List<SearchResult> local = Factory.INSTANCE.getSearchService().describeAll(candidates);
 
         List<List<SearchResult>> personalPools = new ArrayList<>();
         Long artist = snapshot.topArtist();

@@ -6,9 +6,11 @@ import sk.upjs.ics.model.*;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -41,46 +43,59 @@ public class SearchService {
         if (text.isEmpty() && !filtered) return new Results(List.of(), false);
         List<SearchResult> result = new ArrayList<>();
         Set<Long> externalIds = new HashSet<>();
-        List<Song> local = text.isEmpty() ? songs.findAllPublic() : songs.search(text);
-        for (Song song : local) {
+        var local = songs.searchWithDetails(text, genre == null ? null : genre.getId(),
+                mood == null ? null : mood.getId());
+        for (SongDAO.Details row : local) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            if (!song.isPublic() || !matches(song, genre, mood, false)) continue;
-            if (song.getJamendoId() != null && !externalIds.add(song.getJamendoId())) continue;
-            result.add(describe(song));
+            if (row.song().getJamendoId() != null) externalIds.add(row.song().getJamendoId());
+            result.add(describe(row));
         }
         List<String> tags = new ArrayList<>();
         if (genre != null) tags.add(toTag(genre.getName()));
         if (mood != null) tags.add(toTag(mood.getName()));
         try {
             List<JamendoTrack> remote = filtered ? jamendo.search(text, tags) : jamendo.search(text);
-            for (JamendoTrack track : remote) {
-                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-                if (track.id() <= 0 || !externalIds.add(track.id())) continue;
-                if (filtered) {
-                    // A saved Jamendo track can have missing local genre/mood metadata.
-                    // Use the remote tag match only for missing fields, never for a
-                    // conflicting known field or a private local track.
-                    Song saved = songs.findByJamendoId(track.id());
-                    if (saved != null) {
-                        if (saved.isPublic() && matches(saved, genre, mood, true)) {
-                            result.add(describe(saved));
-                        }
-                        continue;
-                    }
-                }
-                result.add(SearchResult.remote(track));
-            }
+            appendRemote(result, externalIds, remote, genre, mood);
             return new Results(result, false);
         } catch (IOException | IllegalStateException e) {
             return new Results(result, true);
         }
     }
 
-    private boolean matches(Song song, Genre genre, Mood mood, boolean allowMissing) {
-        return (genre == null || Objects.equals(genre.getId(), song.getGenreId())
-                || (allowMissing && song.getGenreId() == null))
-                && (mood == null || Objects.equals(mood.getId(), song.getMoodId())
-                || (allowMissing && song.getMoodId() == null));
+    // Resolve the entire page at once, including private records that must be hidden.
+    void appendRemote(List<SearchResult> result, Set<Long> externalIds, List<JamendoTrack> remote,
+                      Genre genre, Mood mood) throws InterruptedException {
+        List<Long> ids = remote.stream().map(JamendoTrack::id)
+                .filter(id -> id > 0 && !externalIds.contains(id)).distinct().toList();
+        Map<Long, SongDAO.Details> saved = new HashMap<>();
+        for (var row : songs.findDetailsByJamendoIds(ids)) saved.put(row.song().getJamendoId(), row);
+        for (JamendoTrack track : remote) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            if (track.id() <= 0 || !externalIds.add(track.id())) continue;
+            var row = saved.get(track.id());
+            if (row == null) {
+                result.add(SearchResult.remote(track));
+                continue;
+            }
+            Song song = row.song();
+            // Remote tags may fill missing metadata but cannot override a known conflict.
+            if (!song.isPublic()) continue;
+            if (genre != null && song.getGenreId() != null && !genre.getId().equals(song.getGenreId())) continue;
+            if (mood != null && song.getMoodId() != null && !mood.getId().equals(song.getMoodId())) continue;
+            result.add(describe(row));
+        }
+    }
+
+    private SearchResult describe(SongDAO.Details row) {
+        return SearchResult.local(row.song(), row.artist(), row.album(), row.albumCover());
+    }
+
+    /** Fetch display fields in bulk and keep the order of the already authorized selection. */
+    public List<SearchResult> describeAll(List<Song> selection) {
+        Map<Long, SearchResult> rows = new HashMap<>();
+        var ids = selection.stream().map(Song::getId).distinct().toList();
+        for (var row : songs.findDetailsByIds(ids)) rows.put(row.song().getId(), describe(row));
+        return selection.stream().map(song -> rows.get(song.getId())).filter(Objects::nonNull).toList();
     }
 
     private String toTag(String name) {

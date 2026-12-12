@@ -125,4 +125,58 @@ class SongUploadServiceTest extends ServiceTestBase {
             factory.getUserDAO().delete(musician.getId());
         }
     }
+
+    @Test void replacementFollowsCommitAndRollback() throws Exception {
+        rollback();
+        User owner = newMusician();
+        Artist artist = newArtist(owner);
+        try {
+            var song = uploads.upload(owner.getId(), artist.getId(), source, "Before",
+                    null, null, null, 14, null, true);
+            Path old = Path.of(song.getLocalAudioPath());
+            Path replacement = Files.write(temp.resolve("new.mp3"), AudioStorageServiceTest.mp3Header());
+            Files.write(replacement, new byte[]{1, 2, 3}, java.nio.file.StandardOpenOption.APPEND);
+            var tx = new TransactionTemplate(new DataSourceTransactionManager(DatabaseConnection.getDataSource()));
+            Path discarded = tx.execute(status -> {
+                try {
+                    Song edited = uploads.edit(owner.getId(), song.getId(), replacement, "Rollback",
+                            null, null, null, 6, null, false);
+                    assertTrue(Files.exists(old));
+                    status.setRollbackOnly();
+                    return Path.of(edited.getLocalAudioPath());
+                } catch (java.io.IOException error) {
+                    throw new java.io.UncheckedIOException(error);
+                }
+            });
+            assertFalse(Files.exists(discarded));
+            assertTrue(Files.exists(old));
+            assertEquals(14, factory.getSongDAO().findById(song.getId()).getDurationSeconds());
+            uploads.edit(owner.getId(), song.getId(), replacement, "After", null, null, null, 6, null, false);
+            var saved = factory.getSongDAO().findById(song.getId());
+            assertEquals("After", saved.getTitle());
+            assertEquals(6, saved.getDurationSeconds());
+            assertFalse(saved.isPublic());
+            assertFalse(Files.exists(old));
+            assertTrue(Files.exists(source));
+            assertArrayEquals(Files.readAllBytes(replacement), Files.readAllBytes(Path.of(saved.getLocalAudioPath())));
+            var metadataOnly = uploads.edit(owner.getId(), saved.getId(), null, "Rename",
+                    null, null, null, null, null, true);
+            assertNull(metadataOnly.getDurationSeconds());
+            assertEquals(saved.getLocalAudioPath(), metadataOnly.getLocalAudioPath());
+            assertTrue(Files.exists(Path.of(metadataOnly.getLocalAudioPath())));
+        } finally {
+            factory.getArtistDAO().delete(artist.getId());
+            factory.getUserDAO().delete(owner.getId());
+        }
+    }
+
+    @Test void rejectsUnauthorizedEditsBeforeCopying() throws Exception {
+        var owner = newMusician();
+        var artist = newArtist(owner);
+        var other = newMusician();
+        var song = newSong(owner, artist, true);
+        assertThrows(IllegalArgumentException.class, () -> uploads.edit(other.getId(), song.getId(), source,
+                "Not allowed", null, null, null, 6, null, true));
+        assertFalse(Files.exists(storage.getDirectory()));
+    }
 }

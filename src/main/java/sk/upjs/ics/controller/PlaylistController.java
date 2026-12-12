@@ -175,13 +175,12 @@ public class PlaylistController {
     private void playSong(Song song) {
         if (song == null || onPlay == null) return;
         try {
-            SearchResult track = Factory.INSTANCE.getSearchService().describe(song);
-            if (!track.playable()) {
+            var tracks = Factory.INSTANCE.getSearchService().describeAll(songListView.getItems());
+            var track = tracks.stream().filter(item -> song.getId().equals(item.songId())).findFirst().orElse(null);
+            if (track == null || !track.playable()) {
                 statusLabel.setText(LanguageManager.text("player.failed.detail"));
                 return;
             }
-            List<SearchResult> tracks = songListView.getItems().stream()
-                    .map(Factory.INSTANCE.getSearchService()::describe).toList();
             onPlay.accept(track, tracks);
             handleClose();
         } catch (RuntimeException e) { showOperationError(e); }

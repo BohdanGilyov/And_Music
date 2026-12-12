@@ -30,6 +30,10 @@ public class RecommendationService {
 
     // A non-null day means daily discovery: exclude every already played song.
     List<Song> rank(long userId, int limit, LocalDate day) {
+        return rank(userId, limit, day, song -> true);
+    }
+
+    List<Song> rank(long userId, int limit, LocalDate day, java.util.function.Predicate<Song> playable) {
         if (limit < 1 || limit > 100) {
             throw new IllegalArgumentException("Limit must be between 1 and 100.");
         }
@@ -70,7 +74,7 @@ public class RecommendationService {
         }
         // List.sort is stable: equal scores retain their base/shuffled order.
         candidates.sort(Comparator.comparingLong(preferences::score).reversed());
-        return List.copyOf(candidates.subList(0, Math.min(limit, candidates.size())));
+        return candidates.stream().filter(playable).limit(limit).toList();
     }
 
     private static class Preferences {

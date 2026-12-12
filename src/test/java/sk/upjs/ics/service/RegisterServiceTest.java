@@ -29,4 +29,15 @@ class RegisterServiceTest extends ServiceTestBase {
                 .authenticate(username, "replacement-password").getId());
     }
 
+    @Test void rejectsMalformedEmailBeforeCreatingAnAccount() {
+        var service = factory.getRegisterService();
+        String username = uniqueName();
+        for (String invalid : new String[]{"invalidemail", ".bad@example.org", "a..b@example.org",
+                "a@b", "test@@example.com", "a b@example.org", "a@-example.com", "a@example..org"}) {
+            assertThrows(IllegalArgumentException.class, () -> service.register(username, invalid, "valid-password"));
+        }
+        assertNull(factory.getUserDAO().findByUsernameOrEmail(username));
+        String valid = username + "+music@student.upjs.sk";
+        assertEquals(valid, service.register(username, " " + valid + " ", "valid-password").getEmail());
+    }
 }

@@ -75,7 +75,7 @@ public class SearchController {
         moodBox.setPromptText(filterText("allMoods"));
         resetFiltersButton.setText(filterText("reset"));
         genreBox.setConverter(nameConverter(Genre::getName));
-        moodBox.setConverter(nameConverter(Mood::getName));
+        moodBox.setConverter(nameConverter(sk.upjs.ics.ui.UiText::moodName));
         searchStatusLabel.setText(filterText("prompt"));
         loadFilters();
     }
@@ -190,8 +190,8 @@ public class SearchController {
             for (Playlist playlist : playlists) {
                 addCollection(playlist.getName() + " · #" + playlist.getUserId(), () -> {
                     openDetail(playlist.getName());
-                    loadResults(() -> service.getPlaylistSongs(userId, playlist.getId()).stream()
-                            .map(Factory.INSTANCE.getSearchService()::describe).toList(),
+                    loadResults(() -> Factory.INSTANCE.getSearchService().describeAll(
+                                    service.getPlaylistSongs(userId, playlist.getId())),
                             tracks -> showTracks(new SearchService.Results(tracks, false), true));
                 });
             }

@@ -17,6 +17,10 @@ public class PostgresSongDAO implements SongDAO {
         return findOne("SELECT * FROM songs WHERE id = ?", id);
     }
     @Override
+    public Song findByIdForUpdate(long id) {
+        return findOne("SELECT * FROM songs WHERE id = ? FOR UPDATE", id);
+    }
+    @Override
     public Song findByJamendoId(long jamendoId) {
         return findOne("SELECT * FROM songs WHERE jamendo_id = ?", jamendoId);
     }
@@ -31,19 +35,53 @@ public class PostgresSongDAO implements SongDAO {
     public List<Song> findAllPublic() {
         return jdbcTemplate.query("SELECT * FROM songs WHERE is_public = TRUE ORDER BY title, id", PostgresSongDAO::mapSong);
     }
+    private static final String DETAILS = """
+            SELECT s.*, a.name AS artist_name, al.title AS album_title, al.cover_url AS album_cover
+            FROM songs s
+            JOIN artists a ON a.id = s.artist_id
+            LEFT JOIN albums al ON al.id = s.album_id
+            """;
+
+    private Details mapDetails(ResultSet rs, int row) throws SQLException {
+        return new Details(mapSong(rs, row), rs.getString("artist_name"),
+                rs.getString("album_title"), rs.getString("album_cover"));
+    }
+
     @Override
     public List<Song> search(String query) {
-        return jdbcTemplate.query("""
-                SELECT s.* FROM songs s
-                JOIN artists a ON a.id = s.artist_id
-                LEFT JOIN albums al ON al.id = s.album_id
-                WHERE s.is_public = TRUE AND (
-                    STRPOS(LOWER(s.title), LOWER(?)) > 0 OR
-                    STRPOS(LOWER(a.name), LOWER(?)) > 0 OR
-                    STRPOS(LOWER(al.title), LOWER(?)) > 0)
-                ORDER BY s.title, s.id
-                """, PostgresSongDAO::mapSong, query, query, query);
+        return searchWithDetails(query, null, null).stream().map(Details::song).toList();
     }
+
+    @Override
+    public List<Details> searchWithDetails(String query, Long genreId, Long moodId) {
+        return jdbcTemplate.query(DETAILS + """
+                WHERE s.is_public
+                  AND (CAST(? AS bigint) IS NULL OR s.genre_id = ?)
+                  AND (CAST(? AS bigint) IS NULL OR s.mood_id = ?)
+                  AND (STRPOS(LOWER(s.title), LOWER(?)) > 0
+                    OR STRPOS(LOWER(a.name), LOWER(?)) > 0
+                    OR STRPOS(LOWER(al.title), LOWER(?)) > 0)
+                ORDER BY s.title, s.id
+                """, this::mapDetails, genreId, genreId, moodId, moodId, query, query, query);
+    }
+
+    @Override
+    public List<Details> findDetailsByJamendoIds(List<Long> ids) {
+        return detailsByIds(ids, "s.jamendo_id");
+    }
+
+    @Override
+    public List<Details> findDetailsByIds(List<Long> ids) {
+        return detailsByIds(ids, "s.id");
+    }
+
+    private List<Details> detailsByIds(List<Long> ids, String column) {
+        if (ids.isEmpty()) return List.of();
+        String parameters = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        return jdbcTemplate.query(DETAILS + "WHERE " + column + " IN (" + parameters + ")",
+                this::mapDetails, ids.toArray());
+    }
+
     @Override
     public List<Song> findByArtist(String artistName) {
         return jdbcTemplate.query("""

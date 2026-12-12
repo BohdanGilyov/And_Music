@@ -2,6 +2,7 @@ package sk.upjs.ics;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import io.github.cdimascio.dotenv.Dotenv;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.sql.Connection;
@@ -16,8 +17,8 @@ public class DatabaseConnection {
         if (dataSource != null) {
             throw new IllegalStateException("Database connection is already configured.");
         }
-        if (password == null || password.isEmpty()) {
-            throw new IllegalStateException("Set DB_PASSWORD in the environment.");
+        if (password == null || password.isBlank()) {
+            throw new IllegalStateException("Set DB_PASSWORD in the environment or local configuration.");
         }
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl(jdbcUrl);
@@ -33,9 +34,16 @@ public class DatabaseConnection {
 
     private static void initializeIfNeeded() {
         if (dataSource == null) {
-            String port = System.getenv().getOrDefault("DB_PORT", "5433");
+            // Match Compose when Maven is launched without exporting DB_* in the shell.
+            // Dotenv gives process variables precedence and does not execute shell commands.
+            Dotenv config = Dotenv.configure().ignoreIfMissing().ignoreIfMalformed().load();
+            String port = config.get("DB_PORT", "5433").split("\\s+#", 2)[0].trim();
+            if (port.isEmpty()) port = "5433";
+            if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
+                throw new IllegalStateException("Invalid DB_PORT.");
+            }
             configure("jdbc:postgresql://127.0.0.1:" + port + "/and_music",
-                    "postgres", System.getenv("DB_PASSWORD"));
+                    "postgres", config.get("DB_PASSWORD"));
         }
     }
 

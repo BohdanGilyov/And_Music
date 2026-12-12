@@ -17,6 +17,8 @@ public class SongUploadService {
     private final AudioStorageService storage;
     private final SongService songs;
     private final ArtistService artists;
+    private final TransactionTemplate transaction = new TransactionTemplate(
+            new DataSourceTransactionManager(DatabaseConnection.getDataSource()));
 
     public SongUploadService(AudioStorageService storage, SongService songs, ArtistService artists) {
         this.storage = Objects.requireNonNull(storage);
@@ -38,33 +40,57 @@ public class SongUploadService {
         song.setDurationSeconds(durationSeconds);
         song.setCoverUrl(coverUrl == null || coverUrl.isBlank() ? null : coverUrl.trim());
         song.setPublic(isPublic);
-        TransactionTemplate transaction = new TransactionTemplate(
-                new DataSourceTransactionManager(DatabaseConnection.getDataSource()));
         try {
             return transaction.execute(status -> {
-                Path saved;
-                try {
-                    saved = storage.store(source);
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
-                String path = saved.toString();
-                // Also works when this method participates in an outer transaction.
-                try {
-                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                        @Override public void afterCompletion(int status) {
-                            if (status == STATUS_ROLLED_BACK) storage.cleanup(path);
-                        }
-                    });
-                } catch (RuntimeException e) {
-                    storage.cleanup(path);
-                    throw e;
-                }
-                song.setLocalAudioPath(path);
+                song.setLocalAudioPath(storeForTransaction(source));
                 return songs.createLocalSong(userId, song);
             });
         } catch (UncheckedIOException e) {
             throw e.getCause();
         }
+    }
+
+    /** A null replacement keeps the existing audio. A blank duration in the form clears it. */
+    public Song edit(long userId, long songId, Path replacement, String title,
+                     Long albumId, Long genreId, Long moodId, Integer durationSeconds,
+                     String coverUrl, boolean isPublic) throws IOException {
+        try {
+            return transaction.execute(status -> {
+                Song song = songs.requireManagedLocalSong(userId, songId);
+                if (replacement != null) {
+                    String previous = song.getLocalAudioPath();
+                    song.setLocalAudioPath(storeForTransaction(replacement));
+                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override public void afterCommit() { storage.cleanup(previous); }
+                    });
+                }
+                song.setDurationSeconds(durationSeconds);
+                song.setCoverUrl(coverUrl == null || coverUrl.isBlank() ? null : coverUrl.trim());
+                return songs.updateMetadata(song, title, albumId, genreId, moodId, isPublic);
+            });
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
+    }
+
+    // The outermost transaction decides whether to keep the newly copied MP3.
+    private String storeForTransaction(Path source) {
+        String path;
+        try {
+            path = storage.store(source).toString();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        try {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) storage.cleanup(path);
+                }
+            });
+        } catch (RuntimeException e) {
+            storage.cleanup(path);
+            throw e;
+        }
+        return path;
     }
 }

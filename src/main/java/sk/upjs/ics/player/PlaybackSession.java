@@ -23,8 +23,9 @@ public final class PlaybackSession implements AutoCloseable {
         thread.setDaemon(false); // allow the final queued progress write to finish on exit
         return thread;
     });
-    private final Consumer<String> status;
-    private final Runnable historyChanged;
+    private Consumer<String> status;
+    private Runnable historyChanged;
+    private String statusKey = "state.ready";
     private Runnable onFinished = () -> {};
     private Session current;
     private long request;
@@ -54,8 +55,21 @@ public final class PlaybackSession implements AutoCloseable {
         player.setErrorHandler(error -> {
             finish(false);
             LOG.log(Level.WARNING, "Playback failed", error);
-            status.accept(sk.upjs.ics.ui.UiText.text("player.failed"));
+            showStatus("player.failed");
         });
+    }
+
+    // A translated view can take over the same player, worker and history entry.
+    public void attachView(Consumer<String> status, Runnable historyChanged, Runnable onFinished) {
+        this.status = status;
+        this.historyChanged = historyChanged;
+        setOnFinished(onFinished);
+        showStatus(statusKey);
+    }
+
+    private void showStatus(String key) {
+        statusKey = key;
+        status.accept(sk.upjs.ics.ui.UiText.text(key));
     }
 
     // Public methods are called on the FX thread. Database operations run on the worker.
@@ -64,7 +78,7 @@ public final class PlaybackSession implements AutoCloseable {
         stop();
         long ticket = request;
         loading = true;
-        status.accept(sk.upjs.ics.ui.UiText.text("player.loading"));
+        showStatus("player.loading");
         worker.execute(() -> {
             try {
                 PreparedTrack track = service.prepare(userId, result);
@@ -77,7 +91,7 @@ public final class PlaybackSession implements AutoCloseable {
                         player.play(track.audioSource(), () -> started(session), () -> {
                             if (current == session) {
                                 finish(!session.skippedForward);
-                                status.accept(sk.upjs.ics.ui.UiText.text("player.finished"));
+                                showStatus("player.finished");
                                 long endedRequest = request;
                                 Platform.runLater(() -> {
                                     if (!closed && request == endedRequest) onFinished.run();
@@ -88,7 +102,7 @@ public final class PlaybackSession implements AutoCloseable {
                         finish(false);
                         player.stop();
                         LOG.log(Level.WARNING, "Playback failed", error);
-                        status.accept(sk.upjs.ics.ui.UiText.text("player.failed"));
+                        showStatus("player.failed");
                     }
                 });
             } catch (Exception error) {
@@ -96,7 +110,7 @@ public final class PlaybackSession implements AutoCloseable {
                     if (!closed && ticket == request) {
                         loading = false;
                         LOG.log(Level.WARNING, "Playback failed", error);
-                        status.accept(sk.upjs.ics.ui.UiText.text("player.failed"));
+                        showStatus("player.failed");
                     }
                 });
             }
@@ -105,7 +119,7 @@ public final class PlaybackSession implements AutoCloseable {
 
     private void started(Session session) {
         if (current != session) return;
-        status.accept(sk.upjs.ics.ui.UiText.text("player.playing"));
+        showStatus("player.playing");
         if (session.started) return; // resume does not create another history row
         session.started = true;
         session.lastSavedAt = System.nanoTime();
@@ -144,7 +158,7 @@ public final class PlaybackSession implements AutoCloseable {
     private void reportHistoryError(Session session, RuntimeException error) {
         LOG.log(Level.WARNING, "Could not save listening history", error);
         Platform.runLater(() -> {
-            if (!closed && current == session) status.accept(sk.upjs.ics.ui.UiText.text("player.historyFailed"));
+            if (!closed && current == session) showStatus("player.historyFailed");
         });
     }
 
@@ -161,13 +175,13 @@ public final class PlaybackSession implements AutoCloseable {
         loading = false;
         finish(false);
         player.stop();
-        status.accept(sk.upjs.ics.ui.UiText.text("player.stopped"));
+        showStatus("player.stopped");
     }
     public void togglePlayPause() {
         if (player.isPlaying()) {
             if (current != null) save(current, false, true);
             player.pause();
-            status.accept(sk.upjs.ics.ui.UiText.text("player.paused"));
+            showStatus("player.paused");
         } else if (player.hasTrack()) player.resume();
     }
     public void seek(double seconds) {

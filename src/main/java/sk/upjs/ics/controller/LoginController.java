@@ -114,8 +114,16 @@ public class LoginController {
             return;
         }
 
+        User user;
         try {
-            User user = Factory.INSTANCE.getRegisterService().authenticate(usernameOrEmail, password);
+            user = Factory.INSTANCE.getRegisterService().authenticate(usernameOrEmail, password);
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "Could not authenticate: " + e.getClass().getSimpleName());
+            errorLabel.setText(LanguageManager.text("database.unavailable"));
+            return;
+        }
+
+        try {
             if (user == null) {
                 errorLabel.setText(LanguageManager.text("login.error.invalid"));
                 return;
@@ -129,10 +137,7 @@ public class LoginController {
 
             Stage stage = (Stage) usernameField.getScene().getWindow();
             WindowFrame.replaceScene(stage, mainView, "&Music");
-        } catch (UnsupportedOperationException e) {
-            LOG.log(Level.WARNING, "Login is unavailable", e);
-            errorLabel.setText(LanguageManager.text("login.error.unavailable"));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             LOG.log(Level.SEVERE, "Could not open Main.fxml", e);
             errorLabel.setText(LanguageManager.text("login.error.openMain"));
         }

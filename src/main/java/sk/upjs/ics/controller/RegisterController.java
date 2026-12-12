@@ -50,28 +50,32 @@ public class RegisterController {
             return;
         }
 
+        User registeredUser;
         try {
-            User registeredUser = Factory.INSTANCE.getRegisterService()
+            registeredUser = Factory.INSTANCE.getRegisterService()
                     .register(username, email, password);
-            if (registeredUser == null) {
-                messageLabel.setText(LanguageManager.text("register.error.failed"));
-                return;
-            }
-
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            WindowFrame.style(alert);
-            LanguageManager.localizeAlertButtons(alert);
-            alert.initOwner(usernameField.getScene().getWindow());
-            alert.setTitle(LanguageManager.text("register.success.title"));
-            alert.setHeaderText(null);
-            alert.setContentText(LanguageManager.text("register.success.message"));
-            alert.showAndWait();
-            closeWindow();
         } catch (IllegalArgumentException e) {
             messageLabel.setText(localizeRegistrationError(e.getMessage()));
-        } catch (UnsupportedOperationException e) {
-            messageLabel.setText(LanguageManager.text("register.error.unavailable"));
+            return;
+        } catch (RuntimeException e) {
+            messageLabel.setText(LanguageManager.text("database.unavailable"));
+            return;
         }
+
+        if (registeredUser == null) {
+            messageLabel.setText(LanguageManager.text("register.error.failed"));
+            return;
+        }
+
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        WindowFrame.style(alert);
+        LanguageManager.localizeAlertButtons(alert);
+        alert.initOwner(usernameField.getScene().getWindow());
+        alert.setTitle(LanguageManager.text("register.success.title"));
+        alert.setHeaderText(null);
+        alert.setContentText(LanguageManager.text("register.success.message"));
+        alert.showAndWait();
+        closeWindow();
     }
 
     @FXML
@@ -87,6 +91,7 @@ public class RegisterController {
     private String localizeRegistrationError(String message) {
         String key = switch (message == null ? "" : message) {
             case "Username must not be empty." -> "register.validation.usernameRequired";
+            case "Invalid email address." -> "register.validation.emailInvalid";
             case "Email must not be empty." -> "register.validation.emailRequired";
             case "Password must not be empty." -> "register.validation.passwordRequired";
             case "Password must contain at least 8 characters."

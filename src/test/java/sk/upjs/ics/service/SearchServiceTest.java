@@ -97,4 +97,34 @@ class SearchServiceTest extends ServiceTestBase {
         assertTrue(service.search("  ").tracks().isEmpty());
         assertTrue(service.search(null).tracks().isEmpty());
     }
+
+    @Test void joinedSearchUsesAlbumArtAndSupportsTracksWithoutAlbums() throws Exception {
+        User musician = newMusician();
+        Artist artist = newArtist(musician);
+        Album album = factory.getAlbumService().createAlbum(musician.getId(), artist.getId(),
+                uniqueName(), null, "https://example.com/art.jpg");
+        Song first = newSong(musician, artist, true);
+        first.setAlbumId(album.getId());
+        factory.getSongDAO().update(first);
+        Song second = newSong(musician, artist, true);
+        var search = service(query -> List.of());
+        var row = search.search(album.getTitle()).tracks().getFirst();
+        assertEquals(artist.getName(), row.artist());
+        assertEquals(album.getTitle(), row.album());
+        assertEquals(album.getCoverUrl(), row.coverUrl());
+        assertNull(search.search(second.getTitle()).tracks().getFirst().album());
+        assertEquals(List.of(second.getId(), first.getId()), search.describeAll(List.of(second, first))
+                .stream().map(SearchResult::songId).toList());
+    }
+
+    @Test void remoteSearchCannotReintroducePrivateTracks() throws Exception {
+        var hidden = track(uniqueName());
+        var visible = track(uniqueName());
+        long id = factory.getMusicService().importTrack(hidden);
+        Song song = factory.getSongDAO().findById(id);
+        song.setPublic(false);
+        factory.getSongDAO().update(song);
+        var results = service(query -> List.of(hidden, visible, visible)).search(uniqueName());
+        assertEquals(List.of(visible.id()), results.tracks().stream().map(SearchResult::jamendoId).toList());
+    }
 }

@@ -85,8 +85,8 @@ public class SongService {
         song.setCoverUrl(coverUrl == null || coverUrl.isBlank() ? null : coverUrl.trim());
         return updateMetadata(song, title, albumId, genreId, moodId, isPublic);
     }
-    private Song updateMetadata(Song song, String title, Long albumId,
-                                Long genreId, Long moodId, boolean isPublic) {
+    Song updateMetadata(Song song, String title, Long albumId,
+                        Long genreId, Long moodId, boolean isPublic) {
         song.setTitle(title);
         song.setAlbumId(albumId);
         song.setGenreId(genreId);
@@ -109,8 +109,9 @@ public class SongService {
             });
         });
     }
-    private Song requireManagedLocalSong(long userId, long songId) {
-        Song song = songDAO.findById(songId);
+    Song requireManagedLocalSong(long userId, long songId) {
+        // Inside an edit/delete transaction, keep the old file path stable until commit.
+        Song song = songDAO.findByIdForUpdate(songId);
         if (song == null || song.getJamendoId() != null) {
             throw new IllegalArgumentException("Local song not found.");
         }
