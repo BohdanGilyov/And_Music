@@ -79,8 +79,10 @@ public final class WindowFrame {
         if (keepBounds) {
             stage.setWidth(oldWidth);
             stage.setHeight(oldHeight);
-            if (Double.isFinite(oldX)) stage.setX(oldX);
-            if (Double.isFinite(oldY)) stage.setY(oldY);
+            if (stage.getStyle() == StageStyle.UNDECORATED) {
+                if (Double.isFinite(oldX)) stage.setX(oldX);
+                if (Double.isFinite(oldY)) stage.setY(oldY);
+            }
         } else {
             stage.sizeToScene();
             stage.setWidth(Math.max(minWidth, Math.ceil(root.prefWidth(-1) + frameWidth)));
