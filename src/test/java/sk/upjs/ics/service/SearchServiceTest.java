@@ -7,7 +7,6 @@ import sk.upjs.ics.model.*;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -16,8 +15,8 @@ class SearchServiceTest extends ServiceTestBase {
         return new SearchService(factory.getSongDAO(), factory.getArtistDAO(), factory.getAlbumDAO(), jamendo);
     }
     private JamendoTrack track(String title) {
-        return new JamendoTrack(ThreadLocalRandom.current().nextLong(1_000_000_000_000L, Long.MAX_VALUE),
-                title, 90, ThreadLocalRandom.current().nextLong(1_000_000_000_000L, Long.MAX_VALUE),
+        return new JamendoTrack(externalId(),
+                title, 90, externalId(),
                 "External artist", null, null, null, null, "https://example.com/audio.mp3", null, null);
     }
 

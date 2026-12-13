@@ -7,6 +7,14 @@ import java.util.List;
 public class JamendoImportTest {
 
     public static void main(String[] args) throws Exception {
+        try {
+            checkImport();
+        } finally {
+            DatabaseConnection.close();
+        }
+    }
+
+    private static void checkImport() throws Exception {
         MusicService service = Factory.INSTANCE.getMusicService();
         List<JamendoTrack> tracks = service.search("rock");
 

@@ -22,8 +22,7 @@ public class JamendoClient implements JamendoDAO {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private final String clientId;
     private final URI endpoint;
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(REQUEST_TIMEOUT).build();
+    private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JamendoClient() {
@@ -35,17 +34,18 @@ public class JamendoClient implements JamendoDAO {
         if (clientId == null || clientId.isBlank()) {
             throw new IllegalStateException("JAMENDO_CLIENT_ID is not configured");
         }
+        this.httpClient = HttpClient.newBuilder().connectTimeout(REQUEST_TIMEOUT).build();
         this.clientId = clientId;
         this.endpoint = endpoint;
     }
 
     @Override
-    public List<JamendoTrack> search(String query) throws IOException, InterruptedException {
+    public List<JamendoTrack> search(String query) throws IOException {
         return search(query, List.of());
     }
 
     @Override
-    public List<JamendoTrack> search(String query, List<String> tags) throws IOException, InterruptedException {
+    public List<JamendoTrack> search(String query, List<String> tags) throws IOException {
         String url = url(endpoint, 20) + "&audioformat=mp32&include=musicinfo&type=single+albumtrack";
         if (query != null && !query.isBlank()) {
             url += "&search=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
@@ -60,15 +60,14 @@ public class JamendoClient implements JamendoDAO {
     }
 
     @Override
-    public List<JamendoTrack> discover(Long artistId, String tag, int offset, int limit, boolean recent)
-            throws IOException, InterruptedException {
+    public List<JamendoTrack> discover(String tag, int offset, int limit)
+            throws IOException {
         if (offset < 0 || limit < 1 || limit > 200) throw new IllegalArgumentException("Invalid discovery page.");
         String url = url(endpoint, limit) + "&audioformat=mp32&include=musicinfo&type=single+albumtrack&offset=" + offset;
-        if (artistId != null) url += "&artist_id=" + artistId;
         if (tag != null && !tag.isBlank()) {
             url += "&tags=" + URLEncoder.encode(tag, StandardCharsets.UTF_8) + "&boost=popularity_week";
         } else {
-            url += "&order=" + (recent ? "releasedate_desc" : "popularity_week_desc");
+            url += "&order=popularity_week_desc";
         }
         return tracks(request(url));
     }
@@ -78,7 +77,7 @@ public class JamendoClient implements JamendoDAO {
                 + "&format=json&limit=" + limit;
     }
 
-    public List<AlbumMatch> searchAlbums(String title) throws IOException, InterruptedException {
+    public List<AlbumMatch> searchAlbums(String title) throws IOException {
         String url = url(endpoint.resolve("../albums/"), 20)
                 + "&namesearch=" + URLEncoder.encode(title, StandardCharsets.UTF_8);
         List<AlbumMatch> albums = new ArrayList<>();
@@ -90,7 +89,7 @@ public class JamendoClient implements JamendoDAO {
         return albums;
     }
 
-    public List<JamendoTrack> albumTracks(long albumId) throws IOException, InterruptedException {
+    public List<JamendoTrack> albumTracks(long albumId) throws IOException {
         String url = url(endpoint, 200) + "&album_id=" + albumId + "&order=id&audioformat=mp32&include=musicinfo";
         List<JamendoTrack> album = new ArrayList<>();
         List<JamendoTrack> page;
@@ -101,10 +100,16 @@ public class JamendoClient implements JamendoDAO {
         return album;
     }
 
-    private JsonNode request(String url) throws IOException, InterruptedException {
+    private JsonNode request(String url) throws IOException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url)).timeout(REQUEST_TIMEOUT).GET().build();
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response;
+        try {
+            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Jamendo request interrupted", error);
+        }
         if (response.statusCode() != 200) {
             throw new IOException("Jamendo HTTP error: " + response.statusCode());
         }

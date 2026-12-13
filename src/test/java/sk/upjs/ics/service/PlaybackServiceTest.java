@@ -7,7 +7,6 @@ import sk.upjs.ics.model.*;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.ThreadLocalRandom;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -15,8 +14,8 @@ class PlaybackServiceTest extends ServiceTestBase {
     @TempDir Path tempDir;
 
     private JamendoTrack remote() {
-        return new JamendoTrack(ThreadLocalRandom.current().nextLong(1_000_000_000_000L, Long.MAX_VALUE),
-                uniqueName(), 90, ThreadLocalRandom.current().nextLong(1_000_000_000_000L, Long.MAX_VALUE),
+        return new JamendoTrack(externalId(),
+                uniqueName(), 90, externalId(),
                 "Artist", null, null, null, null, "https://example.com/audio.mp3", null, null);
     }
 

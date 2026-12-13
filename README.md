@@ -24,7 +24,21 @@ mvn clean javafx:run
 
 Run the readiness command again if the database is still starting. The application reads `DB_PASSWORD` and `DB_PORT` from the local `.env` file when these variables are absent from the process environment. The default database port is 5433.
 
-With no Jamendo client ID or during a network failure, Discover recommends playable public files from the local catalog, excluding played tracks and favorites.
+## Recommendations and Discover Daily
+
+Home suggests up to five playable public songs from the database, excluding favorites.
+It uses all known genres of public favorites. With no known genre, any eligible song can appear.
+
+Discover requests one page of up to 100 Jamendo tracks for the most frequent genre in
+public favorites. The most recent favorite breaks a tie. Without a known genre it asks for
+popular tracks. Home shows the first five of up to 20 results. Both views exclude favorites,
+played tracks, duplicates and private songs. A short page may yield fewer than 20 results.
+Refresh requests another page when available. With no Jamendo client ID or on a network
+failure, Discover offers readable local files and retries Jamendo on the next visit.
+
+The app calls its services sequentially on the JavaFX application thread. A slow HTTP
+request may briefly block the interface. The normal Jamendo request timeout is five seconds.
+JavaFX closes the database pool through MusicApp.stop() on exit.
 
 Docker initializes the schema on the first startup of an empty volume. Existing databases from older commits may need `database/migrations/001_add_user_active.sql` (inspect the schema before applying a migration). Do not remove the data volume unless you deliberately want to delete all application data.
 

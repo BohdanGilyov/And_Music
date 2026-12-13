@@ -13,7 +13,7 @@ public class DatabaseConnection {
     private static JdbcTemplate jdbcTemplate;
 
     /** Configure the data source before any DAO is created. Used by integration tests. */
-    public static synchronized void configure(String jdbcUrl, String username, String password) {
+    public static void configure(String jdbcUrl, String username, String password) {
         if (dataSource != null) {
             throw new IllegalStateException("Database connection is already configured.");
         }
@@ -29,7 +29,6 @@ public class DatabaseConnection {
         config.setConnectionTimeout(10000);
         dataSource = new HikariDataSource(config);
         jdbcTemplate = new JdbcTemplate(dataSource);
-        Runtime.getRuntime().addShutdownHook(new Thread(DatabaseConnection::close));
     }
 
     private static void initializeIfNeeded() {
@@ -47,12 +46,12 @@ public class DatabaseConnection {
         }
     }
 
-    public static synchronized JdbcTemplate getJdbcTemplate() {
+    public static JdbcTemplate getJdbcTemplate() {
         initializeIfNeeded();
         return jdbcTemplate;
     }
 
-    public static synchronized HikariDataSource getDataSource() {
+    public static HikariDataSource getDataSource() {
         initializeIfNeeded();
         return dataSource;
     }
@@ -61,7 +60,7 @@ public class DatabaseConnection {
         return getDataSource().getConnection();
     }
 
-    public static synchronized void close() {
+    public static void close() {
         if (dataSource != null && !dataSource.isClosed()) {
             dataSource.close();
         }

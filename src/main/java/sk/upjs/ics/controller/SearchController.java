@@ -146,12 +146,12 @@ public class SearchController {
                 case 2 -> searchPlaylists(query);
                 default -> showTracks(Factory.INSTANCE.getSearchService().search(query, genre, mood), false);
             }
-        } catch (InterruptedException | RuntimeException error) {
+        } catch (RuntimeException error) {
             showSearchError(error);
         }
     }
 
-    private void searchAlbums(String query) throws InterruptedException {
+    private void searchAlbums(String query) {
         var results = Factory.INSTANCE.getAlbumService().searchCatalog(query);
         showCount(results.albums().size(), results.offline());
         for (AlbumMatch album : results.albums()) {
@@ -163,7 +163,7 @@ public class SearchController {
         openDetail(album.title());
         try {
             showTracks(Factory.INSTANCE.getAlbumService().tracks(album), false);
-        } catch (InterruptedException | RuntimeException error) {
+        } catch (RuntimeException error) {
             showSearchError(error);
         }
     }
@@ -188,7 +188,6 @@ public class SearchController {
     }
 
     private void showSearchError(Exception error) {
-        if (error instanceof InterruptedException) Thread.currentThread().interrupt();
         searchStatusLabel.setText(filterText("searchFailed", UiText.error(error)));
     }
 

@@ -1,6 +1,7 @@
 package sk.upjs.ics.DAO.postgresqlDAO;
 
 import sk.upjs.ics.TestDatabase;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,13 +12,12 @@ import sk.upjs.ics.DatabaseConnection;
 import sk.upjs.ics.Factory;
 import sk.upjs.ics.model.*;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(TestDatabase.class)
 abstract class DaoTestBase {
-    static {
-        TestDatabase.start();
-    }
+    private final Random random = new Random();
 
     protected JdbcTemplate jdbcTemplate;
 
@@ -49,7 +49,7 @@ abstract class DaoTestBase {
 
     protected String uniqueName() { return "test_" + UUID.randomUUID(); }
     protected long externalId() {
-        return ThreadLocalRandom.current().nextLong(1_000_000_000_000L, Long.MAX_VALUE);
+        return random.nextLong(1_000_000_000_000L, Long.MAX_VALUE);
     }
     protected User newUser() {
         User user = new User();

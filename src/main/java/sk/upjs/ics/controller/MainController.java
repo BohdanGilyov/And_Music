@@ -134,7 +134,7 @@ public class MainController {
     private void attachPlayer() {
         playback.attachView(playerStatus::setText, () -> {
             loadRecent();
-            loadRecommendations();
+            refreshVisibleDiscovery();
         }, () -> playQueued(queue.next(true)), () -> playQueued(queue.afterFailure()));
     }
 
@@ -534,6 +534,7 @@ public class MainController {
             }
             renderFavorite();
             loadRecommendations();
+            refreshVisibleDiscovery();
         } catch (RuntimeException error) {
             LOG.log(Level.WARNING, "Could not update favorite", error);
             showError(updateText("favorites"), UiText.error(error));
@@ -606,7 +607,12 @@ public class MainController {
         loadRecommendations();
         loadCollection();
         loadRecent();
-        loadDiscover();
+        refreshVisibleDiscovery();
+    }
+
+    private void refreshVisibleDiscovery() {
+        if (discoverController != null) discoverController.load();
+        else if (centerContent.getChildren().contains(homeContent)) loadDiscover();
     }
 
     private void loadCollection() {
@@ -636,8 +642,7 @@ public class MainController {
                 if (empty) discoverItems.getChildren().clear();
                 discoverItems.getChildren().add(notice);
             }
-        } catch (InterruptedException | RuntimeException error) {
-            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+        } catch (RuntimeException error) {
             homeError(discoverItems, error);
         }
     }

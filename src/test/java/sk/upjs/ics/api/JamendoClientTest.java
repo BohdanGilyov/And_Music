@@ -11,14 +11,13 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class JamendoClientTest {
     private HttpServer server;
     private JamendoClient dao;
-    private final AtomicReference<String> requestQuery = new AtomicReference<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -33,17 +32,21 @@ class JamendoClientTest {
     }
 
     private void respond(int status, String body) {
-        addResponse("/tracks/", status, body);
+        respond(status, body, query -> true);
+    }
+
+    private void respond(int status, String body, Predicate<String> expected) {
+        addResponse("/tracks/", status, body, expected);
         server.start();
     }
 
-    private void addResponse(String path, int status, String body) {
+    private void addResponse(String path, int status, String body, Predicate<String> expected) {
         server.createContext(path, exchange -> {
-            requestQuery.set(exchange.getRequestURI().getRawQuery());
+            String query = exchange.getRequestURI().getRawQuery();
             byte[] data = body.getBytes(StandardCharsets.UTF_8);
             try (exchange) {
                 exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-                exchange.sendResponseHeaders(status, data.length);
+                exchange.sendResponseHeaders(expected.test(query) ? status : 400, data.length);
                 exchange.getResponseBody().write(data);
             }
         });
@@ -53,15 +56,13 @@ class JamendoClientTest {
     void searchesAlbumNamesAndOpensTracksById() throws Exception {
         addResponse("/albums/", 200, """
                 {"headers":{"code":0},"results":[{"id":"52","name":"My LP","artist_name":"Band"}]}
-                """);
+                """, q -> q.contains("namesearch=my+lp"));
         respond(200, """
                 {"headers":{"code":0},"results":[{"id":"7","album_id":"52","name":"Opening"}]}
-                """);
+                """, q -> q.contains("album_id=52"));
         AlbumMatch album = dao.searchAlbums("my lp").getFirst();
         assertEquals("Band", album.artist());
-        assertTrue(requestQuery.get().contains("namesearch=my+lp"));
         assertEquals("Opening", dao.albumTracks(album.jamendoId()).getFirst().name());
-        assertTrue(requestQuery.get().contains("album_id=52"));
     }
 
     @Test
@@ -73,7 +74,7 @@ class JamendoClientTest {
                   {"id":"124","name":"Album song","duration":120,"artist_id":"456",
                    "artist_name":"Artist","album_id":"789","album_name":"Album"}
                 ]}
-                """);
+                """, q -> q.contains("search=indie+rock") && q.contains("client_id=test-client"));
         List<JamendoTrack> tracks = dao.search("indie rock");
         assertEquals(2, tracks.size());
         assertEquals(123L, tracks.get(0).id());
@@ -83,16 +84,13 @@ class JamendoClientTest {
         assertEquals("https://example.com/song.mp3", tracks.get(0).audio());
         assertNull(tracks.get(0).albumId());
         assertEquals(789L, tracks.get(1).albumId().longValue());
-        assertTrue(requestQuery.get().contains("search=indie+rock"));
-        assertTrue(requestQuery.get().contains("client_id=test-client"));
     }
 
     @Test
     void testSearchByGenreAndMoodWithoutQuery() throws Exception {
-        respond(200, "{\"headers\":{\"code\":0},\"results\":[]}");
+        respond(200, "{\"headers\":{\"code\":0},\"results\":[]}",
+                q -> q.contains("tags=rock+happy") && !q.contains("search="));
         assertTrue(dao.search("", List.of("rock", "happy")).isEmpty());
-        assertTrue(requestQuery.get().contains("tags=rock+happy"));
-        assertFalse(requestQuery.get().contains("search="));
     }
 
     @Test
@@ -101,21 +99,16 @@ class JamendoClientTest {
                 {"headers":{"code":0},"results":[{"id":"7","name":"Song","artist_id":"12",
                  "artist_name":"Band","audio":"https://example.com/audio.mp3",
                  "musicinfo":{"tags":{"genres":["rock","indie"],"vartags":["happy"],"instruments":["guitar"]}}}]}
-                """);
-        JamendoTrack track = dao.discover(12L, null, 60, 30, false).getFirst();
+                """, q -> q.contains("include=musicinfo") && !q.contains("artist_id=")
+                        && (q.contains("offset=100") && q.contains("limit=100")
+                            && q.contains("order=popularity_week_desc") && !q.contains("tags=")
+                        || q.contains("offset=0") && q.contains("limit=20")
+                            && q.contains("tags=rock") && q.contains("boost=popularity_week")));
+        JamendoTrack track = dao.discover(null, 100, 100).getFirst();
         assertEquals(List.of("rock", "indie"), track.genres());
         assertEquals(List.of("happy"), track.moodTags());
-        assertTrue(requestQuery.get().contains("artist_id=12"));
-        assertTrue(requestQuery.get().contains("offset=60"));
-        assertTrue(requestQuery.get().contains("limit=30"));
-        assertTrue(requestQuery.get().contains("order=popularity_week_desc"));
-        assertTrue(requestQuery.get().contains("include=musicinfo"));
-        dao.discover(null, "rock", 0, 20, false);
-        assertTrue(requestQuery.get().contains("tags=rock"));
-        assertTrue(requestQuery.get().contains("boost=popularity_week"));
-        dao.discover(null, null, 120, 20, true);
-        assertTrue(requestQuery.get().contains("order=releasedate_desc"));
-        assertThrows(IllegalArgumentException.class, () -> dao.discover(null, null, -1, 20, false));
+        dao.discover("rock", 0, 20);
+        assertThrows(IllegalArgumentException.class, () -> dao.discover(null, -1, 20));
     }
 
     @Test

@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,15 +21,19 @@ class DiscoverOnlineTest extends ServiceTestBase {
     private static final long BASE = 8_100_000_000L;
 
     private static JamendoTrack track(long id, long artist, String audio) {
+        return taggedTrack(id, artist, audio, "rock");
+    }
+
+    private static JamendoTrack taggedTrack(long id, long artist, String audio, String genre) {
         return new JamendoTrack(id, "Track " + id, 100, artist, "Band " + artist, null,
-                "", "", "", audio, "", "", List.of("rock"), List.of("happy"));
+                "", "", "", audio, "", "", List.of(genre), List.of("happy"));
     }
 
     private static JamendoTrack track(long id, long artist) {
         return track(id, artist, "https://example.com/" + id + ".mp3");
     }
 
-    private record Request(Long artist, String tag, int offset, int limit, boolean recent) { }
+    private record Request(String tag, int offset, int limit) { }
 
     private static final class FakeJamendo implements JamendoDAO {
         final List<Request> requests = new ArrayList<>();
@@ -38,12 +41,14 @@ class DiscoverOnlineTest extends ServiceTestBase {
         @Override public List<JamendoTrack> search(String query) {
             throw new AssertionError("Discovery should use paged queries");
         }
-        @Override public List<JamendoTrack> discover(Long artist, String tag, int offset, int limit, boolean recent) {
-            requests.add(new Request(artist, tag, offset, limit, recent));
+        @Override public List<JamendoTrack> discover(String tag, int offset, int limit) {
+            requests.add(new Request(tag, offset, limit));
             List<JamendoTrack> result = new ArrayList<>(extras);
-            long bucket = recent ? 3_000_000 : artist != null ? 1_000_000 : tag != null ? 2_000_000 : 0;
-            LongStream.range(0, limit).mapToObj(i -> track(BASE + bucket + offset + i,
-                    artist == null ? BASE + 5 : artist)).forEach(result::add);
+            for (int i = 0; i < limit; i++) {
+                long id = BASE + offset + i;
+                result.add(taggedTrack(id, BASE + 5, "https://example.com/" + id + ".mp3",
+                        tag == null ? "rock" : tag));
+            }
             result.add(result.getFirst()); // A duplicate supplied by the API must not leak into the queue.
             result.add(track(BASE + 9_000_000, BASE + 5, ""));
             return result;
@@ -54,8 +59,8 @@ class DiscoverOnlineTest extends ServiceTestBase {
         long userId = newUser().getId();
         FakeJamendo api = new FakeJamendo();
         DiscoverService service = new DiscoverService(() -> api);
-        var firstFive = service.getDailyTracks(userId, DAY, 5, false);
-        var all = service.getDailyTracks(userId, DAY, 20, false);
+        var firstFive = service.getDailySelection(userId, DAY, 5, false).tracks();
+        var all = service.getDailySelection(userId, DAY, 20, false).tracks();
         assertEquals(20, all.size());
         assertEquals(firstFive, all.subList(0, 5));
         assertTrue(all.stream().anyMatch(track -> track.remoteTrack() != null));
@@ -63,20 +68,23 @@ class DiscoverOnlineTest extends ServiceTestBase {
             if (row.remoteTrack() != null) assertNull(factory.getSongDAO().findByJamendoId(row.jamendoId()));
             assertTrue(row.playable());
         }
+        assertEquals(List.of(new Request(null, 0, 100)), api.requests);
         int calls = api.requests.size();
-        assertEquals(all, service.getDailyTracks(userId, DAY, 20, false));
+        assertEquals(all, service.getDailySelection(userId, DAY, 20, false).tracks());
         assertEquals(calls, api.requests.size());
-        var refreshed = service.getDailyTracks(userId, DAY, 20, true);
+        var refreshed = service.getDailySelection(userId, DAY, 20, true).tracks();
         assertEquals(20, refreshed.size());
         assertNotEquals(all, refreshed);
-        assertTrue(api.requests.size() > calls);
-        assertEquals(refreshed.subList(0, 5), service.getDailyTracks(userId, DAY, 5, false));
+        assertEquals(new Request(null, 100, 100), api.requests.getLast());
+        assertEquals(refreshed.subList(0, 5), service.getDailySelection(userId, DAY, 5, false).tracks());
         int refreshedCalls = api.requests.size();
-        service.getDailyTracks(userId, DAY.plusDays(1), 20, false);
+        var tomorrow = service.getDailySelection(userId, DAY.plusDays(1), 20, false).tracks();
+        assertNotEquals(all, tomorrow);
+        assertEquals(new Request(null, 0, 100), api.requests.getLast());
         assertTrue(api.requests.size() > refreshedCalls);
     }
 
-    @Test void excludesPlayedFavoritesPrivateAndMissingFilesAndUsesTaste() throws Exception {
+    @Test void excludesPlayedFavoritesPrivateAndMissingFilesAndUsesOnlyFavoriteGenre() throws Exception {
         var listener = newUser();
         var owner = newMusician();
         var artist = newArtist(owner);
@@ -96,7 +104,7 @@ class DiscoverOnlineTest extends ServiceTestBase {
         FakeJamendo api = new FakeJamendo();
         api.extras.addAll(List.of(played, favorite, hidden, played));
         DiscoverService service = new DiscoverService(() -> api);
-        var results = service.getDailyTracks(listener.getId(), DAY, 20, false);
+        var results = service.getDailySelection(listener.getId(), DAY, 20, false).tracks();
         assertEquals(20, results.size());
         Set<Long> external = new HashSet<>();
         for (SearchResult row : results) {
@@ -106,29 +114,94 @@ class DiscoverOnlineTest extends ServiceTestBase {
                 assertTrue(external.add(row.jamendoId()));
             }
         }
-        assertTrue(api.requests.stream().anyMatch(r -> Long.valueOf(BASE + 7).equals(r.artist())));
-        assertTrue(api.requests.stream().anyMatch(r -> "rock".equals(r.tag())));
-        assertTrue(api.requests.stream().anyMatch(r -> "happy".equals(r.tag())));
+        assertEquals(List.of(new Request("rock", 0, 100)), api.requests);
         // An imported result played after loading the selection must no longer appear.
         SearchResult remote = results.stream().filter(r -> r.remoteTrack() != null).findFirst().orElseThrow();
         long imported = factory.getJamendoImportDAO().save(remote.remoteTrack());
         factory.getPlaybackHistoryService().startPlayback(listener.getId(), imported);
-        var next = service.getDailyTracks(listener.getId(), DAY, 20, false);
+        var next = service.getDailySelection(listener.getId(), DAY, 20, false).tracks();
         assertFalse(next.stream().anyMatch(r -> remote.jamendoId().equals(r.jamendoId())));
+        assertEquals(20, next.size());
+        assertEquals(1, api.requests.size());
     }
 
-    @Test void extraPagesAreRequestedWhenFirstPagesAreEmpty() throws Exception {
+    @Test void mostFrequentGenreWinsAndNewestBreaksATie() {
+        var owner = newMusician();
+        var artist = newArtist(owner);
         long userId = newUser().getId();
-        FakeJamendo fallback = new FakeJamendo();
+        var rock = factory.getGenreDAO().findByName("Rock").getId();
+        var hipHop = factory.getGenreDAO().findByName("Hip Hop").getId();
+        FakeJamendo api = new FakeJamendo();
+        var service = new DiscoverService(() -> api);
+        for (Long genre : List.of(rock, rock, hipHop, hipHop)) {
+            var song = newSong(owner, artist, true);
+            song.setGenreId(genre);
+            factory.getSongDAO().update(song);
+            factory.getFavoriteSongService().addFavorite(userId, song.getId());
+            service.getDailySelection(userId, DAY, 5, false);
+        }
+        // Rock stays ahead 2:1, then the newest favorite wins 2:2.
+        assertEquals(List.of(new Request("rock", 0, 100), new Request("hiphop", 0, 100)), api.requests);
+        service.getDailySelection(newUser().getId(), DAY, 5, false);
+        assertEquals(new Request(null, 0, 100), api.requests.getLast());
+    }
+
+    @Test void shortPageDoesNotIncludeDuplicatesOrUnavailableTracks() throws Exception {
+        long userId = newUser().getId();
+        var played = track(BASE + 1, BASE + 7);
+        var fresh = track(BASE + 2, BASE + 7);
+        var hidden = track(BASE + 3, BASE + 7);
+        var hiddenId = factory.getJamendoImportDAO().save(hidden);
+        DatabaseConnection.getJdbcTemplate().update("UPDATE songs SET is_public = FALSE WHERE id = ?", hiddenId);
+        factory.getPlaybackHistoryService().startPlayback(userId, factory.getJamendoImportDAO().save(played));
         JamendoDAO api = new JamendoDAO() {
-            int calls;
             @Override public List<JamendoTrack> search(String query) { return List.of(); }
-            @Override public List<JamendoTrack> discover(Long artist, String tag, int offset, int limit, boolean recent) {
-                return ++calls <= 2 ? List.of() : fallback.discover(artist, tag, offset, limit, recent);
+            @Override public List<JamendoTrack> discover(String tag, int offset, int limit) {
+                assertNull(tag); // History alone does not choose the genre.
+                return List.of(played, fresh, hidden, fresh, track(BASE + 4, BASE + 7, ""));
             }
         };
-        assertEquals(20, new DiscoverService(() -> api).getDailyTracks(userId, DAY, 20, false).size());
-        assertFalse(fallback.requests.isEmpty());
+        var service = new DiscoverService(() -> api);
+        var result = service.getDailySelection(userId, DAY, 20, false);
+        assertEquals(List.of(SearchResult.remote(fresh)), result.tracks());
+        long imported = factory.getJamendoImportDAO().save(fresh);
+        factory.getPlaybackHistoryService().startPlayback(userId, imported);
+        assertTrue(service.getDailySelection(userId, DAY, 20, false).tracks().isEmpty());
+    }
+
+    @Test void cachedPageRechecksFavoritesAndRejectsConflictingGenreTags() throws Exception {
+        long userId = newUser().getId();
+        var favorite = track(BASE + 10, BASE + 7);
+        var fresh = track(BASE + 11, BASE + 7);
+        var jazz = taggedTrack(BASE + 12, BASE + 7, "https://example.com/jazz.mp3", "jazz");
+        factory.getFavoriteSongService().addFavorite(userId, factory.getJamendoImportDAO().save(favorite));
+        JamendoDAO api = new JamendoDAO() {
+            @Override public List<JamendoTrack> search(String query) { return List.of(); }
+            @Override public List<JamendoTrack> discover(String tag, int offset, int limit) {
+                assertEquals("rock", tag);
+                return List.of(favorite, fresh, jazz);
+            }
+        };
+        var service = new DiscoverService(() -> api);
+        assertEquals(List.of(SearchResult.remote(fresh)), service.getDailySelection(userId, DAY, 20, false).tracks());
+        factory.getFavoriteSongService().addFavorite(userId, factory.getJamendoImportDAO().save(fresh));
+        assertTrue(service.getDailySelection(userId, DAY, 20, false).tracks().isEmpty());
+    }
+
+    @Test void endOfCatalogWrapsWithoutDroppingTheLastNonemptyPage() {
+        long userId = newUser().getId();
+        FakeJamendo full = new FakeJamendo();
+        JamendoDAO api = new JamendoDAO() {
+            @Override public List<JamendoTrack> search(String query) { return List.of(); }
+            @Override public List<JamendoTrack> discover(String tag, int offset, int limit) {
+                return offset == 0 ? full.discover(tag, offset, limit) : List.of();
+            }
+        };
+        var service = new DiscoverService(() -> api);
+        assertEquals(20, service.getDailySelection(userId, DAY, 20, false).tracks().size());
+        assertEquals(20, service.getDailySelection(userId, DAY, 20, true).tracks().size());
+        assertEquals(20, service.getDailySelection(userId, DAY, 20, true).tracks().size());
+        assertEquals(2, full.requests.size());
     }
 
     @Test void offlineSelectionDoesNotPreventRetry() throws Exception {
@@ -136,7 +209,7 @@ class DiscoverOnlineTest extends ServiceTestBase {
         FakeJamendo good = new FakeJamendo();
         JamendoDAO broken = new JamendoDAO() {
             @Override public List<JamendoTrack> search(String query) { return List.of(); }
-            @Override public List<JamendoTrack> discover(Long artist, String tag, int offset, int limit, boolean recent) throws IOException {
+            @Override public List<JamendoTrack> discover(String tag, int offset, int limit) throws IOException {
                 throw new IOException("HTTP 503");
             }
         };
@@ -171,6 +244,6 @@ class DiscoverOnlineTest extends ServiceTestBase {
         var result = service.getDailySelection(listener.getId(), 5, false);
         assertTrue(result.offline());
         assertEquals(List.of(fresh.getId()), result.tracks().stream().map(SearchResult::songId).toList());
-        assertEquals(result.tracks(), service.getDailyTracks(listener.getId(), 20, true));
+        assertEquals(result.tracks(), service.getDailySelection(listener.getId(), 20, true).tracks());
     }
 }

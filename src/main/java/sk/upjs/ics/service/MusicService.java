@@ -17,7 +17,7 @@ public class MusicService {
         this.jamendoDAO = jamendoDAO;
         this.importDAO = importDAO;
     }
-    public List<JamendoTrack> search(String query) throws IOException, InterruptedException {
+    public List<JamendoTrack> search(String query) throws IOException {
         return query == null || query.isBlank() ? List.of() : jamendoDAO.search(query.trim());
     }
     public long importTrack(JamendoTrack track) throws SQLException {

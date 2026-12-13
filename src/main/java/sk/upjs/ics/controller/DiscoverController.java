@@ -61,8 +61,7 @@ public class DiscoverController {
             if (selection.offline()) statusLabel.setText(text(tracks.isEmpty() ? "offlineEmpty" : "offline"));
             else statusLabel.setText(tracks.isEmpty() ? text("empty") : text("count", tracks.size()));
             for (SearchResult track : tracks) tracksContainer.getChildren().add(createTrackRow(track));
-        } catch (InterruptedException | RuntimeException error) {
-            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+        } catch (RuntimeException error) {
             LOG.log(Level.WARNING, "Could not load Discover Daily", error);
             statusLabel.setText(text("error"));
         }

@@ -5,17 +5,17 @@ import java.io.IOException;
 import java.util.List;
 
 public interface JamendoDAO {
-    List<JamendoTrack> search(String query) throws IOException, InterruptedException;
+    List<JamendoTrack> search(String query) throws IOException;
 
     default List<JamendoTrack> search(String query, List<String> tags)
-            throws IOException, InterruptedException {
+            throws IOException {
         if (tags.isEmpty()) return search(query);
         throw new IOException("Tag search is not supported by this Jamendo provider.");
     }
 
-    /** A page of new discovery candidates, optionally filtered by artist or tag. */
-    default List<JamendoTrack> discover(Long artistId, String tag, int offset, int limit, boolean recent)
-            throws IOException, InterruptedException {
+    /** One page of popular tracks, optionally filtered by genre. */
+    default List<JamendoTrack> discover(String tag, int offset, int limit)
+            throws IOException {
         throw new IOException("Discovery is not supported by this Jamendo provider.");
     }
 }

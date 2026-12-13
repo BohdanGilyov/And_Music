@@ -23,7 +23,7 @@ public class AlbumService {
     }
     public record Matches(List<AlbumMatch> albums, boolean offline) {}
 
-    public Matches searchCatalog(String title) throws InterruptedException {
+    public Matches searchCatalog(String title) {
         List<AlbumMatch> matches = new ArrayList<>();
         var externalIds = new HashSet<Long>();
         if (title != null && !title.isBlank()) {
@@ -42,7 +42,7 @@ public class AlbumService {
         }
     }
 
-    public SearchService.Results tracks(AlbumMatch album) throws InterruptedException {
+    public SearchService.Results tracks(AlbumMatch album) {
         var songs = Factory.INSTANCE.getSongDAO();
         var search = Factory.INSTANCE.getSearchService();
         var tracks = new ArrayList<SearchResult>();

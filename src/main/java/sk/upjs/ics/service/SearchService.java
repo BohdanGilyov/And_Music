@@ -33,11 +33,11 @@ public class SearchService {
         }
     }
 
-    public Results search(String query) throws InterruptedException {
+    public Results search(String query) {
         return search(query, null, null);
     }
 
-    public Results search(String query, Genre genre, Mood mood) throws InterruptedException {
+    public Results search(String query, Genre genre, Mood mood) {
         String text = query == null ? "" : query.trim();
         boolean filtered = genre != null || mood != null;
         if (text.isEmpty() && !filtered) return new Results(List.of(), false);
@@ -46,7 +46,6 @@ public class SearchService {
         var local = songs.searchWithDetails(text, genre == null ? null : genre.getId(),
                 mood == null ? null : mood.getId());
         for (SongDAO.Details row : local) {
-            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             if (row.song().getJamendoId() != null) externalIds.add(row.song().getJamendoId());
             result.add(describe(row));
         }
@@ -64,13 +63,12 @@ public class SearchService {
 
     // Resolve the entire page at once, including private records that must be hidden.
     void appendRemote(List<SearchResult> result, Set<Long> externalIds, List<JamendoTrack> remote,
-                      Genre genre, Mood mood) throws InterruptedException {
+                      Genre genre, Mood mood) {
         List<Long> ids = remote.stream().map(JamendoTrack::id)
                 .filter(id -> id > 0 && !externalIds.contains(id)).distinct().toList();
         Map<Long, SongDAO.Details> saved = new HashMap<>();
         for (var row : songs.findDetailsByJamendoIds(ids)) saved.put(row.song().getJamendoId(), row);
         for (JamendoTrack track : remote) {
-            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             if (track.id() <= 0 || !externalIds.add(track.id())) continue;
             var row = saved.get(track.id());
             if (row == null) {
