@@ -1,14 +1,24 @@
+
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <groupId>sk.upjs.ics</groupId>
     <artifactId>And_Music</artifactId>
     <version>1.0-SNAPSHOT</version>
+
+    <!--
+        Externe REST API:
+        Jamendo API - vyhladavanie hudby a ziskavanie
+        informacii o skladbach, interpretoch a albumoch.
+        Zdroj: https://developer.jamendo.com/v3.0
+    -->
+
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <javafx.version>23.0.2</javafx.version>
         <testcontainers.version>1.21.4</testcontainers.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
+
     <build>
         <testResources>
             <testResource>
@@ -21,7 +31,14 @@
                 </includes>
             </testResource>
         </testResources>
+
         <plugins>
+
+            <!--
+                Maven Compiler Plugin
+                Kompilacia zdrojoveho kodu Java.
+                Zdroj: https://maven.apache.org/plugins/maven-compiler-plugin/
+            -->
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
@@ -29,6 +46,12 @@
                     <proc>full</proc>
                 </configuration>
             </plugin>
+
+            <!--
+                JavaFX Maven Plugin
+                Spustanie JavaFX aplikacie pomocou Maven.
+                Zdroj: https://github.com/openjfx/javafx-maven-plugin
+            -->
             <plugin>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
@@ -37,76 +60,162 @@
                     <mainClass>sk.upjs.ics.MusicApp</mainClass>
                 </configuration>
             </plugin>
+
+            <!--
+                Maven Surefire Plugin
+                Spustanie automatizovanych testov.
+                Zdroj: https://maven.apache.org/surefire/maven-surefire-plugin/
+            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.4</version>
             </plugin>
+
         </plugins>
     </build>
+
     <dependencies>
+
+        <!--
+            Dotenv Java
+            Nacitavanie konfiguracnych hodnot zo suboru .env.
+            Zdroj: https://github.com/cdimascio/dotenv-java
+        -->
         <dependency>
             <groupId>io.github.cdimascio</groupId>
             <artifactId>dotenv-java</artifactId>
             <version>3.2.0</version>
         </dependency>
+
+        <!--
+            JUnit 5
+            Tvorba a spustanie automatizovanych testov.
+            Zdroj: https://junit.org/
+        -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>5.13.4</version>
             <scope>test</scope>
         </dependency>
+
+        <!--
+            JavaFX Controls
+            Graficke komponenty pouzivatelskeho rozhrania.
+            Zdroj: https://openjfx.io/
+        -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
             <version>${javafx.version}</version>
         </dependency>
+
+        <!--
+            JavaFX FXML
+            Nacitavanie FXML suborov a ich prepojenie s kontrolermi.
+            Zdroj: https://openjfx.io/
+        -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
             <version>${javafx.version}</version>
         </dependency>
+
+        <!--
+            JavaFX Media
+            Prehravanie hudby a ovladanie audio prehravaca.
+            Zdroj: https://openjfx.io/
+        -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-media</artifactId>
             <version>${javafx.version}</version>
         </dependency>
+
+        <!--
+            PostgreSQL JDBC Driver
+            Komunikacia Java aplikacie s PostgreSQL databazou.
+            Zdroj: https://jdbc.postgresql.org/
+        -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>42.7.5</version>
         </dependency>
+
+        <!--
+            Jackson Databind
+            Spracovanie JSON dat a mapovanie odpovedi REST API
+            na Java objekty.
+            Zdroj: https://github.com/FasterXML/jackson-databind
+        -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <version>2.22.4</version>
         </dependency>
+
+        <!--
+            Spring JDBC
+            Zjednodusenie komunikacie s databazou
+            pomocou JdbcTemplate a spracovanie SQL dotazov.
+            Zdroj: https://docs.spring.io/spring-framework/reference/data-access/jdbc.html
+        -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-jdbc</artifactId>
             <version>6.2.11</version>
         </dependency>
+
+        <!--
+            HikariCP
+            Sprava a opakovane pouzivanie databazovych spojeni
+            pomocou connection poolu.
+            Zdroj: https://github.com/brettwooldridge/HikariCP
+        -->
         <dependency>
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
             <version>6.3.0</version>
         </dependency>
+
+        <!--
+            Testcontainers PostgreSQL
+            Spustanie docasnej PostgreSQL databazy v Docker
+            kontajneri pri integracnych testoch.
+            Zdroj: https://java.testcontainers.org/modules/databases/postgres/
+        -->
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>postgresql</artifactId>
             <version>${testcontainers.version}</version>
             <scope>test</scope>
         </dependency>
+
+        <!--
+            SLF4J JDK14
+            Prepojenie SLF4J s java.util.logging.
+            Zdroj: https://www.slf4j.org/
+        -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-jdk14</artifactId>
             <version>1.7.36</version>
             <scope>runtime</scope>
         </dependency>
+
+        <!--
+            Spring Security Crypto
+            Kryptograficke funkcie vratane hashovania
+            a overovania hesiel.
+            Zdroj: https://docs.spring.io/spring-security/reference/features/integrations/cryptography.html
+        -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
             <version>6.5.3</version>
         </dependency>
+
     </dependencies>
 </project>
