@@ -17,7 +17,6 @@ public class JamendoImportDAO {
     private final TransactionTemplate transaction = new TransactionTemplate(
             new DataSourceTransactionManager(DatabaseConnection.getDataSource()));
 
-    // The checked SQLException is retained for existing MusicService callers.
     public long save(JamendoTrack track) throws SQLException {
         try {
             return transaction.execute(status -> {

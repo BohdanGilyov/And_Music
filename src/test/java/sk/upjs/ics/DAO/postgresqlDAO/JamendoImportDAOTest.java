@@ -62,7 +62,6 @@ class JamendoImportDAOTest extends DaoTestBase {
 
     @Test
     void testImportRollback() throws SQLException {
-        // End the outer test transaction to test the import's own transaction.
         rollbackTestTransaction();
         long trackId = externalId();
         long artistId = externalId();
@@ -78,7 +77,6 @@ class JamendoImportDAOTest extends DaoTestBase {
             assertNull(Factory.INSTANCE.getArtistDAO().findByJamendoId(artistId));
             assertNull(Factory.INSTANCE.getAlbumDAO().findByJamendoId(albumId));
         } finally {
-            // Clean up only the test's own IDs if the import ever fails to roll back.
             jdbcTemplate.update("DELETE FROM songs WHERE jamendo_id = ?", trackId);
             jdbcTemplate.update("DELETE FROM albums WHERE jamendo_id = ?", albumId);
             jdbcTemplate.update("DELETE FROM artists WHERE jamendo_id = ?", artistId);

@@ -11,7 +11,6 @@ import java.net.URI;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
-/** Owns exactly one JavaFX MediaPlayer. All calls are on the FX thread. */
 public final class AudioPlayer implements AutoCloseable {
     private static final Logger LOGGER = Logger.getLogger(AudioPlayer.class.getName());
     private MediaPlayer currentPlayer;

@@ -36,7 +36,6 @@ public final class ThemeManager {
         try {
             Preferences.userNodeForPackage(ThemeManager.class).putBoolean("light", light.get());
         } catch (SecurityException | IllegalStateException ignored) {
-            // Theme switching remains available if the OS denies saving preferences.
         }
     }
 

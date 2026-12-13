@@ -18,7 +18,6 @@ import java.util.List;
 
 public class JamendoClient implements JamendoDAO {
     private static final URI BASE_URL = URI.create("https://api.jamendo.com/v3.0/tracks/");
-    // Catalog requests run directly in the UI. Fall back to local results on a slow connection.
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private final String clientId;
     private final URI endpoint;
@@ -29,7 +28,6 @@ public class JamendoClient implements JamendoDAO {
         this(System.getenv("JAMENDO_CLIENT_ID"), BASE_URL);
     }
 
-    // Package-private constructor allows a local HTTP server in tests.
     JamendoClient(String clientId, URI endpoint) {
         if (clientId == null || clientId.isBlank()) {
             throw new IllegalStateException("JAMENDO_CLIENT_ID is not configured");
@@ -51,7 +49,6 @@ public class JamendoClient implements JamendoDAO {
             url += "&search=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
         }
         if (!tags.isEmpty()) {
-            // Jamendo uses + between tags for AND. Encode each tag separately.
             url += "&tags=" + String.join("+", tags.stream()
                     .map(tag -> URLEncoder.encode(tag, StandardCharsets.UTF_8)).toList());
         }

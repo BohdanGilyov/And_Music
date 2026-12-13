@@ -7,7 +7,6 @@ import sk.upjs.ics.model.User;
 public class UserService {
     private final UserDAO userDAO = Factory.INSTANCE.getUserDAO();
 
-    // Existing methods retained for compatibility. Registration uses RegisterService.
     public User createUser(User user) { return userDAO.create(user); }
     public User getUserById(Long id) { return userDAO.findById(id); }
     public User getUserByEmail(String email) { return userDAO.findByEmail(email); }

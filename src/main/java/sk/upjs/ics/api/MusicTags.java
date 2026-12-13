@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Maps Jamendo tags to the existing single genre/mood columns without inventing metadata. */
 public final class MusicTags {
     private MusicTags() { }
 

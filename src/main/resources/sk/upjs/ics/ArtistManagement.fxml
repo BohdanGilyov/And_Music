@@ -11,7 +11,6 @@
             xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="sk.upjs.ics.controller.ArtistManagementController">
 
-    <!-- LEFT: Artist management -->
     <left>
         <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="276">
             <VBox spacing="14.0"
@@ -42,7 +41,6 @@
 
                 <Separator/>
 
-                <!-- Create / edit artist -->
                 <Label fx:id="artistFormTitle"
                        text="%artist.create"
                        style="-fx-font-size: 16px;
@@ -116,7 +114,6 @@
         </ScrollPane>
     </left>
 
-    <!-- RIGHT: Songs, albums and managers -->
     <center>
         <ScrollPane fitToWidth="true"
                     hbarPolicy="NEVER"
@@ -134,7 +131,6 @@
                                 left="25.0"/>
                     </padding>
 
-                    <!-- Song management -->
                     <Button text="%playlist.songs"
                             onAction="#handleOpenSongManagement"
                             maxWidth="Infinity"
@@ -146,7 +142,6 @@
                                    -fx-background-radius: 8px;
                                    -fx-cursor: hand;"/>
 
-                    <!-- Albums -->
                     <VBox spacing="12.0"
                           style="-fx-background-color: -music-surface;
                                  -fx-background-radius: 12px;">
@@ -236,7 +231,6 @@
 
                     </VBox>
 
-                    <!-- Managers -->
                     <VBox spacing="12.0"
                           style="-fx-background-color: -music-surface;
                                  -fx-background-radius: 12px;">

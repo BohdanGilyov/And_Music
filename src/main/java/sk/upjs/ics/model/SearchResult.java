@@ -2,7 +2,6 @@ package sk.upjs.ics.model;
 
 import sk.upjs.ics.api.JamendoTrack;
 
-/** A search row from PostgreSQL or Jamendo. IDs from the two systems are distinct. */
 public record SearchResult(Long songId, Long jamendoId, JamendoTrack remoteTrack,
                            String title, String artist, String album,
                            Integer durationSeconds, boolean playable, String coverUrl) {

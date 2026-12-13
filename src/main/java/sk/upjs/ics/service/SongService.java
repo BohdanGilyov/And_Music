@@ -58,7 +58,6 @@ public class SongService {
         userService.requireActiveUser(userId);
         return song.isPublic() || artistService.managesArtist(userId, song.getArtistId());
     }
-    // Metadata only; GUI uploads must use SongUploadService.upload().
     public Song createLocalSong(long userId, Song song) {
         if (song == null || song.getId() != null || song.getJamendoId() != null) {
             throw new IllegalArgumentException("A new local song is required.");
@@ -101,7 +100,6 @@ public class SongService {
         transaction.executeWithoutResult(status -> {
             Song song = requireManagedLocalSong(userId, songId);
             songDAO.delete(songId);
-            // Delete the file only after the actual database transaction commits.
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override public void afterCommit() {
                     storage.cleanup(song.getLocalAudioPath());
@@ -110,7 +108,6 @@ public class SongService {
         });
     }
     Song requireManagedLocalSong(long userId, long songId) {
-        // Inside an edit/delete transaction, keep the old file path stable until commit.
         Song song = songDAO.findByIdForUpdate(songId);
         if (song == null || song.getJamendoId() != null) {
             throw new IllegalArgumentException("Local song not found.");

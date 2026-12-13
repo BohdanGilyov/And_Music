@@ -12,7 +12,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.Objects;
 
-/** Connects managed audio storage with the existing SongService business rules. */
 public class SongUploadService {
     private final AudioStorageService storage;
     private final SongService songs;
@@ -29,7 +28,6 @@ public class SongUploadService {
     public Song upload(long userId, long artistId, Path source, String title,
                        Long albumId, Long genreId, Long moodId, Integer durationSeconds,
                        String coverUrl, boolean isPublic) throws IOException {
-        // Reject unauthorized users before writing anything to disk.
         artists.requireManagedArtist(userId, artistId);
         Song song = new Song();
         song.setArtistId(artistId);
@@ -50,7 +48,6 @@ public class SongUploadService {
         }
     }
 
-    /** A null replacement keeps the existing audio. A blank duration in the form clears it. */
     public Song edit(long userId, long songId, Path replacement, String title,
                      Long albumId, Long genreId, Long moodId, Integer durationSeconds,
                      String coverUrl, boolean isPublic) throws IOException {
@@ -73,7 +70,6 @@ public class SongUploadService {
         }
     }
 
-    // The outermost transaction decides whether to keep the newly copied MP3.
     private String storeForTransaction(Path source) {
         String path;
         try {

@@ -85,7 +85,6 @@ public enum Factory {
         return jamendoImportDAO;
     }
     public MusicService getMusicService() {
-        // Resolve Jamendo only when a network search is actually requested.
         if (musicService == null) musicService = new MusicService(
                 query -> getJamendoDAO().search(query), getJamendoImportDAO());
         return musicService;

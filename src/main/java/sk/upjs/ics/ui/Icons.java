@@ -8,7 +8,6 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
 
-/** Small, theme-aware vector icons; independent of installed fonts. */
 public final class Icons {
     private Icons() {}
 

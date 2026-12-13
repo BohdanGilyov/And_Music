@@ -81,7 +81,6 @@ class SongUploadServiceTest extends ServiceTestBase {
         Album album = factory.getAlbumService().createAlbum(musician.getId(), other.getId(), "Other album", null, null);
         assertThrows(IllegalArgumentException.class, () -> uploads.upload(musician.getId(), artist.getId(), source,
                 "Wrong album", album.getId(), null, null, null, null, true));
-        // The upload joins the base transaction, so cleanup occurs on actual rollback.
         rollback();
         try (var files = Files.list(storage.getDirectory())) { assertEquals(0, files.count()); }
         assertTrue(Files.exists(source));
@@ -100,7 +99,6 @@ class SongUploadServiceTest extends ServiceTestBase {
     }
 
     @Test void deletionPreservesFileOnRollbackAndRemovesItOnCommit() throws Exception {
-        // End the test's outer transaction so we can exercise real commits in the disposable DB.
         rollback();
         User musician = newMusician();
         Artist artist = null;

@@ -11,7 +11,6 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Records the listening history of the current track from JavaFX media events. */
 public final class PlaybackSession implements AutoCloseable {
     private static final Logger LOG = Logger.getLogger(PlaybackSession.class.getName());
     private final AudioPlayer player = new AudioPlayer();
@@ -48,7 +47,6 @@ public final class PlaybackSession implements AutoCloseable {
         player.setErrorHandler(this::failed);
     }
 
-    // A translated view can take over the same player and history entry.
     public void attachView(Consumer<String> status, Runnable historyChanged, Runnable onFinished, Runnable onFailed) {
         this.onFailed = onFailed;
         this.status = status;
@@ -95,7 +93,7 @@ public final class PlaybackSession implements AutoCloseable {
     private void started(Session session) {
         if (current != session) return;
         showStatus("player.playing");
-        if (session.started) return; // resume does not create another history row
+        if (session.started) return;
         session.started = true;
         session.lastSavedAt = System.nanoTime();
         try {
@@ -109,8 +107,6 @@ public final class PlaybackSession implements AutoCloseable {
 
     public void tick() {
         if (closed) return;
-        // Advance once per timer tick, after MediaPlayer has released the old track.
-        // This also avoids recursion when several files are missing in a row.
         if (pendingEnd != null) {
             TrackEnd end = pendingEnd;
             pendingEnd = null;
@@ -168,7 +164,6 @@ public final class PlaybackSession implements AutoCloseable {
     }
     public void seek(double seconds) {
         if (current == null || player.getDurationSeconds() <= 0) return;
-        // Conservatively do not mark a track fully listened after a forward seek.
         if (seconds > player.getCurrentTimeSeconds() + 0.1) current.skippedForward = true;
         player.seek(seconds);
     }

@@ -125,7 +125,6 @@ public class PlaylistController {
         this.onPlay = Objects.requireNonNull(onPlay);
     }
 
-    // The search page and the player use the same playlist picker.
     static Optional<Playlist> choosePlaylist(Window owner, String title, List<Playlist> playlists) {
         Dialog<Playlist> dialog = new Dialog<>();
         dialog.initOwner(owner);

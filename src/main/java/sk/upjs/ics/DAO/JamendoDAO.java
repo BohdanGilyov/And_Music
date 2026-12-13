@@ -13,7 +13,6 @@ public interface JamendoDAO {
         throw new IOException("Tag search is not supported by this Jamendo provider.");
     }
 
-    /** One page of popular tracks, optionally filtered by genre. */
     default List<JamendoTrack> discover(String tag, int offset, int limit)
             throws IOException {
         throw new IOException("Discovery is not supported by this Jamendo provider.");

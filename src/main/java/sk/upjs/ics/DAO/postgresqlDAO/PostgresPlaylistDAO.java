@@ -72,7 +72,6 @@ public class PostgresPlaylistDAO implements PlaylistDAO {
 
     @Override
     public List<Song> findVisibleSongs(long playlistId, long viewerId) {
-        // A public playlist never grants access to the owner's private tracks.
         return jdbcTemplate.query("""
                 SELECT s.* FROM playlist_songs ps
                 JOIN playlists p ON p.id = ps.playlist_id
@@ -88,7 +87,6 @@ public class PostgresPlaylistDAO implements PlaylistDAO {
 
     @Override
     public boolean addSong(long playlistId, long songId) {
-        // Lock the playlist so concurrent adds cannot choose the same position.
         TransactionTemplate transaction = new TransactionTemplate(
                 new DataSourceTransactionManager(DatabaseConnection.getDataSource()));
         return transaction.execute(status -> {

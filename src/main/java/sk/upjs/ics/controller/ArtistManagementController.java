@@ -91,7 +91,6 @@ public class ArtistManagementController {
 
     private void showArtist(Artist artist) {
         if (artist == null) { clearArtistAndAlbums(); return; }
-        // Only managed artists are listed. The service rechecks permissions on each change.
         boolean canManage = user.getRole() != User.Role.LISTENER;
         newArtistNameField.setText(artist.getName());
         newArtistDescriptionArea.setText(artist.getDescription());
@@ -296,7 +295,6 @@ public class ArtistManagementController {
             stage.initOwner(artistListView.getScene().getWindow());
             stage.initModality(Modality.WINDOW_MODAL);
             stage.setScene(WindowFrame.scene(stage, view));
-            // Fit the initial window to the monitor containing the artist window.
             var owner = stage.getOwner();
             var screen = Screen.getScreensForRectangle(owner.getX() + owner.getWidth() / 2,
                     owner.getY() + owner.getHeight() / 2, 1, 1).stream()

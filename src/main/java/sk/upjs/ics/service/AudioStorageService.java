@@ -12,7 +12,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
-/** Stores independent copies of local MP3 files; never deletes the original. */
 public class AudioStorageService {
     public static final long DEFAULT_MAX_BYTES = 50L * 1024 * 1024;
     private static final Pattern MANAGED_NAME = Pattern.compile(
@@ -53,7 +52,6 @@ public class AudioStorageService {
         Files.createDirectories(directory);
         Path temporary = Files.createTempFile(directory, "upload-", ".tmp");
         try {
-            // Enforce the size limit while copying too, in case the source changes.
             try (InputStream input = Files.newInputStream(source);
                  OutputStream output = Files.newOutputStream(temporary)) {
                 byte[] buffer = new byte[8192];
@@ -67,14 +65,12 @@ public class AudioStorageService {
             }
             validateHeader(temporary);
             Path destination = directory.resolve(UUID.randomUUID() + ".mp3");
-            // No REPLACE_EXISTING: a collision must never overwrite another song.
             return Files.move(temporary, destination);
         } finally {
             Files.deleteIfExists(temporary);
         }
     }
 
-    // Lightweight MPEG Layer III signature check, not a full audio decoder.
     private void validateHeader(Path file) throws IOException {
         try (InputStream input = Files.newInputStream(file)) {
             byte[] header = input.readNBytes(10);
@@ -101,7 +97,6 @@ public class AudioStorageService {
         }
     }
 
-    /** Deletes only generated UUID.mp3 names directly inside our configured directory. */
     public boolean deleteManaged(String storedPath) throws IOException {
         if (storedPath == null || storedPath.isBlank()) return false;
         Path path = Path.of(storedPath).toAbsolutePath().normalize();
@@ -110,7 +105,6 @@ public class AudioStorageService {
         return Files.deleteIfExists(path);
     }
 
-    // A DB transaction has already finished; file cleanup cannot undo its outcome.
     void cleanup(String storedPath) {
         try {
             deleteManaged(storedPath);

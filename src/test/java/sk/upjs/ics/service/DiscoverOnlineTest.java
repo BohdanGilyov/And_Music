@@ -49,7 +49,7 @@ class DiscoverOnlineTest extends ServiceTestBase {
                 result.add(taggedTrack(id, BASE + 5, "https://example.com/" + id + ".mp3",
                         tag == null ? "rock" : tag));
             }
-            result.add(result.getFirst()); // A duplicate supplied by the API must not leak into the queue.
+            result.add(result.getFirst());
             result.add(track(BASE + 9_000_000, BASE + 5, ""));
             return result;
         }
@@ -89,7 +89,6 @@ class DiscoverOnlineTest extends ServiceTestBase {
         var owner = newMusician();
         var artist = newArtist(owner);
         Song missing = newSong(owner, artist, true);
-        // The helper uses a dummy path; make sure the test remains independent of the working directory.
         missing.setLocalAudioPath("missing-discover-" + listener.getId() + ".mp3");
         factory.getSongDAO().update(missing);
         JamendoTrack played = track(BASE + 8_000_001, BASE + 7);
@@ -115,7 +114,6 @@ class DiscoverOnlineTest extends ServiceTestBase {
             }
         }
         assertEquals(List.of(new Request("rock", 0, 100)), api.requests);
-        // An imported result played after loading the selection must no longer appear.
         SearchResult remote = results.stream().filter(r -> r.remoteTrack() != null).findFirst().orElseThrow();
         long imported = factory.getJamendoImportDAO().save(remote.remoteTrack());
         factory.getPlaybackHistoryService().startPlayback(listener.getId(), imported);
@@ -140,7 +138,6 @@ class DiscoverOnlineTest extends ServiceTestBase {
             factory.getFavoriteSongService().addFavorite(userId, song.getId());
             service.getDailySelection(userId, DAY, 5, false);
         }
-        // Rock stays ahead 2:1, then the newest favorite wins 2:2.
         assertEquals(List.of(new Request("rock", 0, 100), new Request("hiphop", 0, 100)), api.requests);
         service.getDailySelection(newUser().getId(), DAY, 5, false);
         assertEquals(new Request(null, 0, 100), api.requests.getLast());
@@ -157,7 +154,7 @@ class DiscoverOnlineTest extends ServiceTestBase {
         JamendoDAO api = new JamendoDAO() {
             @Override public List<JamendoTrack> search(String query) { return List.of(); }
             @Override public List<JamendoTrack> discover(String tag, int offset, int limit) {
-                assertNull(tag); // History alone does not choose the genre.
+                assertNull(tag);
                 return List.of(played, fresh, hidden, fresh, track(BASE + 4, BASE + 7, ""));
             }
         };

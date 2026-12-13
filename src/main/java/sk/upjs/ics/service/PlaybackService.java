@@ -9,7 +9,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 
-/** Business logic only: no JavaFX or media objects. */
 public class PlaybackService {
     private final MusicService music;
     private final SongService songs;
@@ -25,7 +24,6 @@ public class PlaybackService {
 
     public record PreparedTrack(long songId, String audioSource, Integer durationSeconds) { }
 
-    // Match prepare(): a stored local path takes priority over an online URL.
     static boolean hasAudio(Song song) {
         String local = song.getLocalAudioPath();
         if (local == null || local.isBlank()) {

@@ -1,4 +1,3 @@
-/* Shared looked-up colors. Layout stays in FXML; only colors change. */
 .music-theme {
     -music-background: #111116;
     -music-auth-background: #121218;
@@ -51,7 +50,6 @@
     -music-on-accent: #ffffff;
 }
 
-/* JavaFX controls created by skins or controllers use the same palette. */
 .music-theme .label { -fx-text-fill: -music-text; }
 .music-theme .text-input { -fx-text-fill: -music-text; -fx-prompt-text-fill: -music-muted; }
 .music-theme .scroll-pane, .music-theme .scroll-pane > .viewport { -fx-background-color: -music-background; }
@@ -71,7 +69,6 @@
     -fx-background-radius: 0; -fx-pref-width: 42; -fx-pref-height: 28;
 }
 .window-bar .button:hover { -fx-background-color: -music-accent-soft; }
-/* High contrast sliders in both player themes. */
 .music-theme .player-seek .track, .music-theme .player-volume .track {
     -fx-background-color: #67647c;
     -fx-background-insets: 0;
@@ -116,7 +113,6 @@
 }
 .home-entry:hover { -fx-background-color: -music-accent-soft; }
 
-/* Font-independent vector controls and non-modal playback queue. */
 .music-theme .vector-icon-stroke {
     -fx-fill: transparent;
     -fx-stroke: -music-accent-text;

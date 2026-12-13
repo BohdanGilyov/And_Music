@@ -18,7 +18,6 @@ public class DiscoverService {
     private static final int PAGE_SIZE = 100;
     private final Supplier<JamendoDAO> jamendo;
 
-    // Home and Discover share one shuffled page for the current account.
     private long cachedUser;
     private LocalDate cachedDay;
     private String cachedTag;
@@ -50,7 +49,6 @@ public class DiscoverService {
             int offset = samePage ? nextOffset : 0;
             try {
                 List<JamendoTrack> tracks = jamendo.get().discover(tag, offset, PAGE_SIZE);
-                // Keep the last useful page if Refresh reaches the end of the catalog.
                 if (offset == 0 || !tracks.isEmpty()) page = new ArrayList<>(tracks);
                 nextOffset = tracks.size() < PAGE_SIZE ? 0 : offset + PAGE_SIZE;
                 if (samePage) Collections.shuffle(page);
@@ -59,11 +57,10 @@ public class DiscoverService {
                 cachedDay = day;
                 cachedTag = tag;
             } catch (IOException | IllegalStateException unavailable) {
-                cachedDay = null; // Retry on the next visit.
+                cachedDay = null;
                 return new Selection(localTracks(excluded, userId, day, limit), true);
             }
         }
-        // Recheck the page even on a cache hit. The user may have played or liked a track.
         return new Selection(unheardTracks(excluded, limit), false);
     }
 
@@ -75,7 +72,6 @@ public class DiscoverService {
                 counts.put(genre, counts.getOrDefault(genre, 0) + 1);
             }
         }
-        // Favorites arrive newest first. Keep the first genre in a tie.
         Long best = null;
         int most = 0;
         for (Song song : favorites) {
@@ -85,13 +81,12 @@ public class DiscoverService {
                 most = count;
             }
         }
-        if (best == null) return null; // Jamendo returns popular songs without a tag.
+        if (best == null) return null;
         Genre genre = Factory.INSTANCE.getGenreDAO().findById(best);
         return genre == null ? null : MusicTags.queryTag(genre.getName());
     }
 
     private List<SearchResult> unheardTracks(Set<Long> excluded, int limit) {
-        // History uses database IDs. Resolve the page's Jamendo IDs in one query.
         List<Long> ids = page.stream().map(JamendoTrack::id).toList();
         Set<Long> skip = new HashSet<>();
         for (Song saved : Factory.INSTANCE.getSongDAO().findByJamendoIds(ids)) {

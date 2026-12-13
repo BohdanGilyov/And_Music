@@ -12,7 +12,6 @@ public class DatabaseConnection {
     private static HikariDataSource dataSource;
     private static JdbcTemplate jdbcTemplate;
 
-    /** Configure the data source before any DAO is created. Used by integration tests. */
     public static void configure(String jdbcUrl, String username, String password) {
         if (dataSource != null) {
             throw new IllegalStateException("Database connection is already configured.");
@@ -33,8 +32,6 @@ public class DatabaseConnection {
 
     private static void initializeIfNeeded() {
         if (dataSource == null) {
-            // Match Compose when Maven is launched without exporting DB_* in the shell.
-            // Dotenv gives process variables precedence and does not execute shell commands.
             Dotenv config = Dotenv.configure().ignoreIfMissing().ignoreIfMalformed().load();
             String port = config.get("DB_PORT", "5433").split("\\s+#", 2)[0].trim();
             if (port.isEmpty()) port = "5433";

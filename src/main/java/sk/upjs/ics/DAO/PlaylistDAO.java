@@ -16,7 +16,6 @@ public interface PlaylistDAO {
     void update(Playlist playlist);
     void delete(long id);
 
-    // Пісні у плейлисті
     List<Song> findSongs(long playlistId);
     List<Song> findVisibleSongs(long playlistId, long viewerId);
     boolean addSong(long playlistId, long songId);

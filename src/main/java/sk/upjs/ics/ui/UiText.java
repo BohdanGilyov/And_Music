@@ -6,7 +6,6 @@ import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
-/** Texts for dynamically created controls and operation states. */
 public final class UiText {
     private UiText() { }
     public static ResourceBundle bundle() {
@@ -18,7 +17,6 @@ public final class UiText {
         return args.length == 0 ? pattern : new MessageFormat(pattern, bundle.getLocale()).format(args);
     }
 
-    // Display labels only. Database values also serve as Jamendo tags.
     public static String moodName(Mood mood) {
         String name = mood.getName();
         if (name == null) return "";

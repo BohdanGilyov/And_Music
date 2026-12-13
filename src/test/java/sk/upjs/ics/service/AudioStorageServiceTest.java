@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class AudioStorageServiceTest {
     @TempDir Path temp;
 
-    // Synthetic MPEG header for file handling tests; not a playable song.
     static byte[] mp3Header() { return new byte[]{(byte) 0xff, (byte) 0xfb, (byte) 0x90, 0x64, 0, 0, 0, 0}; }
 
     @Test void copiesWithUniqueNamesWithoutChangingOriginal() throws Exception {

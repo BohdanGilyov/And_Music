@@ -26,7 +26,6 @@ public record JamendoTrack(
         moodTags = moodTags == null ? List.of() : List.copyOf(moodTags);
     }
 
-    // Preserve all existing callers, fixtures and tests without musicinfo metadata.
     public JamendoTrack(long id, String name, int duration, long artistId, String artistName,
                         Long albumId, String albumName, String image, String albumImage,
                         String audio, String licenseUrl, String shareUrl) {

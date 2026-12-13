@@ -77,7 +77,7 @@ public class SearchController {
     private <T> StringConverter<T> nameConverter(Function<T, String> name) {
         return new StringConverter<>() {
             @Override public String toString(T value) { return value == null ? "" : name.apply(value); }
-            @Override public T fromString(String value) { return null; } // non-editable ComboBox
+            @Override public T fromString(String value) { return null; }
         };
     }
 

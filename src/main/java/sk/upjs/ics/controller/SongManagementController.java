@@ -204,7 +204,6 @@ public class SongManagementController {
 
         File file = chooser.showOpenDialog(window);
 
-        // Cancelled selection: do not upload anything.
         if (file == null) {
             return;
         }

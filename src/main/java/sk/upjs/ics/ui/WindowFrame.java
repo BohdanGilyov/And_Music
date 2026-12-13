@@ -7,7 +7,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -18,7 +17,6 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.Modality;
 
-/** Shared window creation. Linux/WSLg uses native window manager controls. */
 public final class WindowFrame {
     private WindowFrame() {}
 
@@ -41,12 +39,10 @@ public final class WindowFrame {
         return scene(stage, scroll);
     }
 
-    /** Change screens without inheriting the old scene's incompatible dimensions. */
     public static void replaceScene(Stage stage, Parent content, String title) {
         replaceScene(stage, scene(stage, content), title);
     }
 
-    /** Also accepts an already prepared scene (used by language reload). */
     public static void replaceScene(Stage stage, Scene nextScene, String title) {
         boolean wasMaximized = stage.isMaximized();
         boolean wasFullScreen = stage.isFullScreen();
@@ -55,7 +51,6 @@ public final class WindowFrame {
         double oldWidth = stage.getWidth();
         double oldHeight = stage.getHeight();
         Scene oldScene = stage.getScene();
-        // Undecorated stages have no native frame; decorated stages may have insets.
         double frameWidth = 0;
         double frameHeight = 0;
         if (stage.getStyle() == StageStyle.DECORATED && oldScene != null
@@ -64,8 +59,6 @@ public final class WindowFrame {
             frameHeight = Math.max(0, oldHeight - oldScene.getHeight());
         }
 
-        // Reset window state before changing the scene. The old login window can
-        // be considerably smaller than the minimum size of the main BorderPane.
         if (wasFullScreen) stage.setFullScreen(false);
         if (wasMaximized) stage.setMaximized(false);
         stage.setMinWidth(0);
@@ -90,7 +83,6 @@ public final class WindowFrame {
             if (Double.isFinite(oldY)) stage.setY(oldY);
         } else {
             stage.sizeToScene();
-            // Explicit dimensions also cover a deferred native sizeToScene request.
             stage.setWidth(Math.max(minWidth, Math.ceil(root.prefWidth(-1) + frameWidth)));
             stage.setHeight(Math.max(minHeight, Math.ceil(root.prefHeight(-1) + frameHeight)));
             stage.centerOnScreen();
@@ -161,8 +153,6 @@ public final class WindowFrame {
     }
 
     public static void style(Dialog<?> dialog) {
-        // Native decorations provide a close button and window-manager sizing.
-        // Use the owning window's modality, not application-wide modality.
         dialog.initStyle(StageStyle.DECORATED);
         dialog.initModality(Modality.WINDOW_MODAL);
         dialog.setResizable(true);

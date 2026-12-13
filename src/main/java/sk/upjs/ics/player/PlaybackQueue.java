@@ -9,13 +9,11 @@ import java.util.Random;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Playback order independent of JavaFX. A queue is a snapshot of the selected playlist. */
 public final class PlaybackQueue {
     public enum Mode { OFF, ONE, ALL, SHUFFLE }
     private final Random random;
     private List<SearchResult> original = List.of();
     private final List<SearchResult> order = new ArrayList<>();
-    // A chain of failures must terminate even when the playlist is repeating.
     private final Set<SearchResult> failed = new HashSet<>();
     private int index = -1;
     private boolean playlist;
@@ -70,7 +68,6 @@ public final class PlaybackQueue {
     public boolean hasNext() { return index >= 0 && (index + 1 < order.size() || loops()); }
     public boolean hasPrevious() { return index > 0 || (index == 0 && loops()); }
     private boolean loops() { return !order.isEmpty() && (mode == Mode.ALL || mode == Mode.SHUFFLE); }
-    /** Skip broken tracks once each, including in repeat-one mode. Do not reshuffle mid-recovery. */
     public SearchResult afterFailure() {
         if (current() == null) return null;
         failed.add(current());

@@ -43,7 +43,6 @@ public class RegisterService {
 
     public User register (String username, String email, String password){
 
-            // 1. Перевірка введених даних
             if (username == null || username.isBlank()) {
                 throw new IllegalArgumentException(
                         "Username must not be empty.");
@@ -68,32 +67,26 @@ public class RegisterService {
                 throw new IllegalArgumentException("Invalid email address.");
             }
 
-            // 2. Перевірка унікальності username
             if (userDAO.findByUsernameOrEmail(username) != null) {
                 throw new IllegalArgumentException(
                         "Username is already taken.");
             }
 
-            // 3. Перевірка унікальності email
             if (userDAO.findByUsernameOrEmail(email) != null) {
                 throw new IllegalArgumentException(
                         "Email is already registered.");
             }
 
-            // 4. Створення користувача
             User user = new User();
 
             user.setUsername(username);
             user.setEmail(email);
 
-            // Пароль хешується перед збереженням
             user.setPasswordHash(hashPassword(password));
 
-            // Значення за замовчуванням вже є в User
             user.setRole(User.Role.LISTENER);
             user.setActive(true);
 
-            // 5. Збереження в базі даних
             return userDAO.create(user);
 
 
@@ -105,7 +98,6 @@ public class RegisterService {
             String oldPassword,
             String newPassword) {
 
-        // 1. Перевірка вхідних даних
         if (userId == null) {
             throw new IllegalArgumentException(
                     "User ID must not be null.");
@@ -121,7 +113,6 @@ public class RegisterService {
                     "New password must contain at least 8 characters.");
         }
 
-        // 2. Знаходимо користувача
         User user = userDAO.findById(userId);
 
         if (user == null) {
@@ -129,18 +120,15 @@ public class RegisterService {
                     "User not found.");
         }
 
-        // 3. Перевіряємо старий пароль
         if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
             throw new IllegalArgumentException(
                     "Old password is incorrect.");
         }
 
-        // 4. Хешуємо новий пароль
         String newPasswordHash = hashPassword(newPassword);
 
         user.setPasswordHash(newPasswordHash);
 
-        // 5. Зберігаємо зміни
         userDAO.update(user);
     }
 

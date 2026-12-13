@@ -122,7 +122,6 @@ public class MainController {
         }));
         timer.setCycleCount(Timeline.INDEFINITE);
         timer.play();
-        // On logout the old scene loses its window; on close the window is hidden.
         centerContent.sceneProperty().addListener((obs, oldScene, scene) -> {
             if (oldScene != null && scene == null) dispose();
             if (scene != null) watchScene(scene);
@@ -139,9 +138,9 @@ public class MainController {
     }
 
     private void takeOverPlayer(MainController previousView) {
-        playback.close(); // the new controller has not started a track yet
+        playback.close();
         playback = previousView.playback;
-        previousView.playback = null; // dispose() must not close the transferred player
+        previousView.playback = null;
         queue = previousView.queue;
         attachPlayer();
         showingTrack = previousView.showingTrack;
@@ -182,7 +181,6 @@ public class MainController {
         String previousLanguage = LanguageManager.getLanguageCode();
         if (nextLanguage == null || nextLanguage.equals(previousLanguage)) return;
 
-        // FXML resolves %resource keys when loading, so rebuild the view for the new language.
         Stage stage = (Stage) languageBox.getScene().getWindow();
         MainController replacement = null;
         Scene nextScene;
@@ -230,7 +228,6 @@ public class MainController {
     }
 
     private void installPlayerControls() {
-        // Preserve the existing Main.fxml and its title/artist labels and theme.
         BorderPane root = (BorderPane) centerContent.getParent();
         installQueuePanel(root);
         Node oldBottom = root.getBottom();
@@ -281,7 +278,6 @@ public class MainController {
         position.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
             if (!changing && !updatingPosition) playback.seek(position.getValue());
         });
-        // Mouse clicks and keyboard steps also seek; dragging seeks once on release.
         position.valueProperty().addListener((obs, oldValue, value) -> {
             if (!updatingPosition && !position.isValueChanging()) playback.seek(value.doubleValue());
         });
@@ -402,7 +398,6 @@ public class MainController {
         });
         queueList.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2 && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
-                // Ignore double-clicks on empty list space or the scrollbar.
                 Node node = e.getPickResult().getIntersectedNode();
                 while (node != null && !(node instanceof ListCell<?>)) node = node.getParent();
                 if (node instanceof ListCell<?> cell && !cell.isEmpty()) playQueueSelection();
@@ -425,8 +420,6 @@ public class MainController {
         queuePanel.setVisible(false);
         queuePanel.setManaged(false);
 
-        // The overlay is a sibling of centerContent: navigation can replace its
-        // contents without removing the queue or blocking the rest of the window.
         root.setCenter(null);
         StackPane shell = new StackPane(centerContent, queuePanel);
         shell.setMinSize(0, 0);
@@ -498,7 +491,6 @@ public class MainController {
         Long id = playback.songId();
         boolean available = id != null && user != null && user.getId() != null;
         favoriteButton.setDisable(!available);
-        // The player refreshes four times a second. Only query a newly selected song.
         if (Objects.equals(id, favoriteSongId)) return;
         favoriteSongId = id;
         favorite = false;
@@ -547,8 +539,6 @@ public class MainController {
 
     @FXML private void handleAddToPlaylist() {
         if (disposed || user == null || user.getId() == null) return;
-        // Capture the resolved PostgreSQL ID, not the Jamendo ID. The queue may advance
-        // while the chooser is open, but the operation must still add this exact song.
         Long songId = playback.songId();
         if (songId == null) return;
         long userId = user.getId();

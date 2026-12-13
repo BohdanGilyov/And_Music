@@ -61,7 +61,6 @@ public class SearchService {
         }
     }
 
-    // Resolve the entire page at once, including private records that must be hidden.
     void appendRemote(List<SearchResult> result, Set<Long> externalIds, List<JamendoTrack> remote,
                       Genre genre, Mood mood) {
         List<Long> ids = remote.stream().map(JamendoTrack::id)
@@ -76,7 +75,6 @@ public class SearchService {
                 continue;
             }
             Song song = row.song();
-            // Remote tags may fill missing metadata but cannot override a known conflict.
             if (!song.isPublic()) continue;
             if (genre != null && song.getGenreId() != null && !genre.getId().equals(song.getGenreId())) continue;
             if (mood != null && song.getMoodId() != null && !mood.getId().equals(song.getMoodId())) continue;
@@ -88,7 +86,6 @@ public class SearchService {
         return SearchResult.local(row.song(), row.artist(), row.album(), row.albumCover());
     }
 
-    /** Fetch display fields in bulk and keep the order of the already authorized selection. */
     public List<SearchResult> describeAll(List<Song> selection) {
         Map<Long, SearchResult> rows = new HashMap<>();
         var ids = selection.stream().map(Song::getId).distinct().toList();

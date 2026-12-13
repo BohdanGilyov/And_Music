@@ -1,237 +1,62 @@
-# &Music – Použité knižnice a externé zdroje
+# &Music – knižnice a zdroje
 
-Prehľad priamych závislostí, nástrojov a externých služieb projektu PAZ1c. Verzie zodpovedajú aktuálnemu súboru [pom.xml](pom.xml). Odkazy vedú na oficiálne stránky projektov alebo ich dokumentáciu. Uvedené sú konkrétne súbory s priamym použitím alebo konfiguráciou; pri rozsiahlych testovacích vrstvách sú uvedené príklady.
+Verzie priamych závislostí a doplnkov určuje [pom.xml](pom.xml). Pri každej knižnici je odkaz na jej projekt alebo dokumentáciu a príklad použitia v aplikácii.
 
-## 1. Knižnice deklarované v Maven
+## Používateľské rozhranie a prehrávanie
 
-### OpenJFX – JavaFX Controls 23.0.2 (`org.openjfx:javafx-controls`)
+| Knižnica | Verzia | Použitie v projekte |
+| --- | --- | --- |
+| [JavaFX Controls](https://openjfx.io/javadoc/23/javafx.controls/module-summary.html) · `org.openjfx:javafx-controls` | 23.0.2 | [MainController](src/main/java/sk/upjs/ics/controller/MainController.java) vytvára ovládacie prvky prehrávača. [PlaylistController](src/main/java/sk/upjs/ics/controller/PlaylistController.java) zobrazuje zoznamy skladieb. |
+| [JavaFX FXML](https://openjfx.io/javadoc/23/javafx.fxml/module-summary.html) · `org.openjfx:javafx-fxml` | 23.0.2 | [MusicApp](src/main/java/sk/upjs/ics/MusicApp.java) načíta [Login.fxml](src/main/resources/sk/upjs/ics/Login.fxml). Ďalšie [pohľady FXML](src/main/resources/sk/upjs/ics) sú prepojené s [kontrolérmi](src/main/java/sk/upjs/ics/controller). |
+| [JavaFX Media](https://openjfx.io/javadoc/23/javafx.media/module-summary.html) · `org.openjfx:javafx-media` | 23.0.2 | [AudioPlayer](src/main/java/sk/upjs/ics/player/AudioPlayer.java) používa `Media` a `MediaPlayer`. [PlaybackSession](src/main/java/sk/upjs/ics/player/PlaybackSession.java) reaguje na udalosti prehrávania. |
 
-- Zdroj: https://openjfx.io/javadoc/23/javafx.controls/module-summary.html
-- Použitie: Grafické rozhranie, ovládacie prvky, zoznamy, dialógy a tlačidlá.
-- Súbory:
-  - [`src/main/java/sk/upjs/ics/controller/ArtistManagementController.java`](src/main/java/sk/upjs/ics/controller/ArtistManagementController.java)
-  - [`src/main/java/sk/upjs/ics/controller/DiscoverController.java`](src/main/java/sk/upjs/ics/controller/DiscoverController.java)
-  - [`src/main/java/sk/upjs/ics/controller/LoginController.java`](src/main/java/sk/upjs/ics/controller/LoginController.java)
-  - [`src/main/java/sk/upjs/ics/controller/MainController.java`](src/main/java/sk/upjs/ics/controller/MainController.java)
-  - [`src/main/java/sk/upjs/ics/controller/PlaylistController.java`](src/main/java/sk/upjs/ics/controller/PlaylistController.java)
-  - [`src/main/java/sk/upjs/ics/controller/RegisterController.java`](src/main/java/sk/upjs/ics/controller/RegisterController.java)
-  - [`src/main/java/sk/upjs/ics/controller/SearchController.java`](src/main/java/sk/upjs/ics/controller/SearchController.java)
-  - [`src/main/java/sk/upjs/ics/controller/SongManagementController.java`](src/main/java/sk/upjs/ics/controller/SongManagementController.java)
-  - [`src/main/java/sk/upjs/ics/controller/UserInfoController.java`](src/main/java/sk/upjs/ics/controller/UserInfoController.java)
-  - [`src/main/java/sk/upjs/ics/SecretController.java`](src/main/java/sk/upjs/ics/SecretController.java)
-  - [`src/main/java/sk/upjs/ics/ui/Icons.java`](src/main/java/sk/upjs/ics/ui/Icons.java)
-  - [`src/main/java/sk/upjs/ics/ui/LanguageManager.java`](src/main/java/sk/upjs/ics/ui/LanguageManager.java)
-  - [`src/main/java/sk/upjs/ics/ui/ThemeManager.java`](src/main/java/sk/upjs/ics/ui/ThemeManager.java)
-  - [`src/main/java/sk/upjs/ics/ui/WindowFrame.java`](src/main/java/sk/upjs/ics/ui/WindowFrame.java)
+JavaFX Controls poskytuje aj závislosti [JavaFX Base](https://openjfx.io/javadoc/23/javafx.base/module-summary.html) a [JavaFX Graphics](https://openjfx.io/javadoc/23/javafx.graphics/module-summary.html). [ThemeManager](src/main/java/sk/upjs/ics/ui/ThemeManager.java) prepína štýly z [theme.css](src/main/resources/sk/upjs/ics/theme.css). [Icons](src/main/java/sk/upjs/ics/ui/Icons.java) kreslí ikony pomocou `SVGPath`.
 
-### OpenJFX – JavaFX FXML 23.0.2 (`org.openjfx:javafx-fxml`)
+## Databáza, konfigurácia a účty
 
-- Zdroj: https://openjfx.io/javadoc/23/javafx.fxml/module-summary.html
-- Použitie: Načítanie FXML, prepojenie rozhrania s kontrolérmi prostredníctvom `FXMLLoader` a `@FXML`.
-- Súbory:
-  - [`src/main/java/sk/upjs/ics/MusicApp.java`](src/main/java/sk/upjs/ics/MusicApp.java)
-  - [`src/main/java/sk/upjs/ics/SecretController.java`](src/main/java/sk/upjs/ics/SecretController.java)
-  - [`src/main/java/sk/upjs/ics/controller/ArtistManagementController.java`](src/main/java/sk/upjs/ics/controller/ArtistManagementController.java)
-  - [`src/main/java/sk/upjs/ics/controller/DiscoverController.java`](src/main/java/sk/upjs/ics/controller/DiscoverController.java)
-  - [`src/main/java/sk/upjs/ics/controller/LoginController.java`](src/main/java/sk/upjs/ics/controller/LoginController.java)
-  - [`src/main/java/sk/upjs/ics/controller/MainController.java`](src/main/java/sk/upjs/ics/controller/MainController.java)
-  - [`src/main/java/sk/upjs/ics/controller/PlaylistController.java`](src/main/java/sk/upjs/ics/controller/PlaylistController.java)
-  - [`src/main/java/sk/upjs/ics/controller/RegisterController.java`](src/main/java/sk/upjs/ics/controller/RegisterController.java)
-  - [`src/main/java/sk/upjs/ics/controller/SearchController.java`](src/main/java/sk/upjs/ics/controller/SearchController.java)
-  - [`src/main/java/sk/upjs/ics/controller/SongManagementController.java`](src/main/java/sk/upjs/ics/controller/SongManagementController.java)
-  - [`src/main/java/sk/upjs/ics/controller/UserInfoController.java`](src/main/java/sk/upjs/ics/controller/UserInfoController.java)
-  - [`src/main/resources/sk/upjs/ics/ArtistManagement.fxml`](src/main/resources/sk/upjs/ics/ArtistManagement.fxml)
-  - [`src/main/resources/sk/upjs/ics/Discover.fxml`](src/main/resources/sk/upjs/ics/Discover.fxml)
-  - [`src/main/resources/sk/upjs/ics/Login.fxml`](src/main/resources/sk/upjs/ics/Login.fxml)
-  - [`src/main/resources/sk/upjs/ics/Main.fxml`](src/main/resources/sk/upjs/ics/Main.fxml)
-  - [`src/main/resources/sk/upjs/ics/Playlist.fxml`](src/main/resources/sk/upjs/ics/Playlist.fxml)
-  - [`src/main/resources/sk/upjs/ics/Register.fxml`](src/main/resources/sk/upjs/ics/Register.fxml)
-  - [`src/main/resources/sk/upjs/ics/Search.fxml`](src/main/resources/sk/upjs/ics/Search.fxml)
-  - [`src/main/resources/sk/upjs/ics/Secret.fxml`](src/main/resources/sk/upjs/ics/Secret.fxml)
-  - [`src/main/resources/sk/upjs/ics/SongManagement.fxml`](src/main/resources/sk/upjs/ics/SongManagement.fxml)
-  - [`src/main/resources/sk/upjs/ics/Userinfo.fxml`](src/main/resources/sk/upjs/ics/Userinfo.fxml)
+| Knižnica | Verzia | Použitie v projekte |
+| --- | --- | --- |
+| [dotenv-java](https://github.com/cdimascio/dotenv-java) · `io.github.cdimascio:dotenv-java` | 3.2.0 | [DatabaseConnection](src/main/java/sk/upjs/ics/DatabaseConnection.java) číta `DB_PASSWORD` a `DB_PORT` z prostredia alebo zo súboru `.env`. |
+| [PostgreSQL JDBC](https://jdbc.postgresql.org/) · `org.postgresql:postgresql` | 42.7.5 | Ovládač JDBC pripája aplikáciu k PostgreSQL. [DatabaseTest](src/main/java/sk/upjs/ics/DatabaseTest.java) overuje spojenie a číta žánre. |
+| [HikariCP](https://github.com/brettwooldridge/HikariCP) · `com.zaxxer:HikariCP` | 6.3.0 | [DatabaseConnection](src/main/java/sk/upjs/ics/DatabaseConnection.java) vytvára a zatvára fond databázových spojení. |
+| [Spring JDBC](https://docs.spring.io/spring-framework/reference/data-access/jdbc.html) · `org.springframework:spring-jdbc` | 6.2.11 | [Implementácie DAO](src/main/java/sk/upjs/ics/DAO/postgresqlDAO) používajú `JdbcTemplate` na SQL operácie a mapovanie riadkov. [JamendoImportDAO](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/JamendoImportDAO.java) ukladá údaje v transakcii. |
+| [Spring Security Crypto](https://docs.spring.io/spring-security/reference/features/integrations/cryptography.html) · `org.springframework.security:spring-security-crypto` | 6.5.3 | [RegisterService](src/main/java/sk/upjs/ics/service/RegisterService.java) používa `BCryptPasswordEncoder` na hashovanie a overovanie hesiel. |
+| [SLF4J JDK14](https://www.slf4j.org/) · `org.slf4j:slf4j-jdk14` | 1.7.36 | Adaptér pre správy SLF4J smerované do `java.util.logging`. V [pom.xml](pom.xml) má rozsah `runtime`. |
 
-### OpenJFX – JavaFX Media 23.0.2 (`org.openjfx:javafx-media`)
+[Spring Transactions](https://docs.spring.io/spring-framework/reference/data-access/transaction.html) (`org.springframework:spring-tx`, 6.2.11) je tranzitívna závislosť Spring JDBC. [SongService](src/main/java/sk/upjs/ics/service/SongService.java) a [SongUploadService](src/main/java/sk/upjs/ics/service/SongUploadService.java) viažu odstránenie kópie súboru na výsledok transakcie. Transakcie používa aj [ArtistService](src/main/java/sk/upjs/ics/service/ArtistService.java).
 
-- Zdroj: https://openjfx.io/javadoc/23/javafx.media/module-summary.html
-- Použitie: Prehrávanie lokálnych a vzdialených zvukových súborov pomocou `Media` a `MediaPlayer`.
-- Súbory:
-  - [`src/main/java/sk/upjs/ics/player/AudioPlayer.java`](src/main/java/sk/upjs/ics/player/AudioPlayer.java)
-  - [`src/main/java/sk/upjs/ics/player/PlaybackSession.java`](src/main/java/sk/upjs/ics/player/PlaybackSession.java)
+[Docker Compose](https://docs.docker.com/compose/) spúšťa [PostgreSQL 17](https://www.postgresql.org/docs/17/) z [oficiálneho obrazu](https://hub.docker.com/_/postgres). [docker-compose.yml](docker-compose.yml) pripája [inicializačný skript](database/and_music_schema.sql) pri vytvorení novej databázy. V adresári migrácií je [doplnenie stĺpca active](database/migrations/001_add_user_active.sql).
 
-### dotenv-java 3.2.0 (`io.github.cdimascio:dotenv-java`)
+## Jamendo a spracovanie odpovedí
 
-- Zdroj [dotenv-java](https://github.com/cdimascio/dotenv-java)
-- Aplikácia číta lokálne nastavenia pripojenia k PostgreSQL. Premenné prostredia majú prednosť.
-- Použitie v [DatabaseConnection.java](src/main/java/sk/upjs/ics/DatabaseConnection.java)
+| Zdroj | Použitie v projekte |
+| --- | --- |
+| [Jamendo API v3.0](https://developer.jamendo.com/v3.0/docs) · [skladby](https://developer.jamendo.com/v3.0/tracks) · [albumy](https://developer.jamendo.com/v3.0/albums) | [JamendoClient](src/main/java/sk/upjs/ics/api/JamendoClient.java) implementuje [JamendoDAO](src/main/java/sk/upjs/ics/DAO/JamendoDAO.java). Identifikátor `JAMENDO_CLIENT_ID` načíta cez `System.getenv` z prostredia procesu. |
+| [Jackson Databind](https://github.com/FasterXML/jackson-databind) · `com.fasterxml.jackson.core:jackson-databind` 2.22.4 | [JamendoClient](src/main/java/sk/upjs/ics/api/JamendoClient.java) číta odpovede JSON cez `ObjectMapper` a `JsonNode` a vytvára záznamy [JamendoTrack](src/main/java/sk/upjs/ics/api/JamendoTrack.java). |
 
-### PostgreSQL JDBC 42.7.5 (`org.postgresql:postgresql`)
+[SearchService](src/main/java/sk/upjs/ics/service/SearchService.java) kombinuje lokálne a vzdialené výsledky. [DiscoverService](src/main/java/sk/upjs/ics/service/DiscoverService.java) zostavuje denný výber. Údaje o skladbe vrátane odkazov na licenciu a stránku skladby pochádzajú z polí `license_ccurl` a `shareurl`. Podmienky použitia jednotlivých nahrávok a obalov sa môžu líšiť.
 
-- Zdroj: https://jdbc.postgresql.org/
-- Použitie: JDBC ovládač pre PostgreSQL. Používa sa za behu prostredníctvom JDBC a HikariCP, nie priamym importom tried `org.postgresql` v uvedených súboroch.
-- Súbory:
-  - [`pom.xml`](pom.xml)
-  - [`src/main/java/sk/upjs/ics/DatabaseConnection.java`](src/main/java/sk/upjs/ics/DatabaseConnection.java)
-  - [`src/main/java/sk/upjs/ics/DatabaseTest.java`](src/main/java/sk/upjs/ics/DatabaseTest.java)
+## Testovanie
 
-### Spring JDBC 6.2.11 (`org.springframework:spring-jdbc`)
+| Knižnica | Verzia | Použitie v projekte |
+| --- | --- | --- |
+| [JUnit Jupiter](https://docs.junit.org/5.13.4/user-guide/) · `org.junit.jupiter:junit-jupiter` | 5.13.4 | [Testy](src/test/java/sk/upjs/ics) používajú anotácie, kontroly výsledkov a výnimiek. [JamendoClientTest](src/test/java/sk/upjs/ics/api/JamendoClientTest.java) overuje HTTP požiadavky cez lokálny server. |
+| [Testcontainers PostgreSQL](https://java.testcontainers.org/modules/databases/postgres/) · `org.testcontainers:postgresql` | 1.21.4 | [TestDatabase](src/test/java/sk/upjs/ics/TestDatabase.java) vytvorí dočasný PostgreSQL 17. [DaoTestBase](src/test/java/sk/upjs/ics/DAO/postgresqlDAO/DaoTestBase.java) a [ServiceTestBase](src/test/java/sk/upjs/ics/service/ServiceTestBase.java) spravujú testovacie transakcie. |
 
-- Zdroj: https://docs.spring.io/spring-framework/reference/data-access/jdbc.html
-- Použitie: SQL operácie cez `JdbcTemplate`, mapovanie výsledkov a transakcie (`DataSourceTransactionManager`, `TransactionTemplate`).
-- Súbory:
-  - [`src/main/java/sk/upjs/ics/DatabaseConnection.java`](src/main/java/sk/upjs/ics/DatabaseConnection.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresAlbumDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresAlbumDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresArtistDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresArtistDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresFavoriteSongDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresFavoriteSongDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresGenreDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresGenreDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresMoodDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresMoodDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresPlaybackHistoryDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresPlaybackHistoryDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresPlaylistDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresPlaylistDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresSongDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresSongDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresUserDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresUserDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/JamendoImportDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/JamendoImportDAO.java)
-  - [`src/test/java/sk/upjs/ics/DAO/postgresqlDAO/DaoTestBase.java`](src/test/java/sk/upjs/ics/DAO/postgresqlDAO/DaoTestBase.java)
-  - [`src/test/java/sk/upjs/ics/service/ServiceTestBase.java`](src/test/java/sk/upjs/ics/service/ServiceTestBase.java)
+## Zostavenie a štandardné API
 
-### HikariCP 6.3.0 (`com.zaxxer:HikariCP`)
+Doplnky sú uvedené v [konfigurácii Maven](pom.xml).
 
-- Zdroj: https://github.com/brettwooldridge/HikariCP
-- Použitie: Pool databázových spojení (`HikariConfig`, `HikariDataSource`).
-- Súbory:
-  - [`src/main/java/sk/upjs/ics/DatabaseConnection.java`](src/main/java/sk/upjs/ics/DatabaseConnection.java)
+| Doplnok | Verzia | Úloha |
+| --- | --- | --- |
+| [Maven Compiler Plugin](https://maven.apache.org/plugins/maven-compiler-plugin/) · `maven-compiler-plugin` | 3.13.0 | Kompilácia pre Java 21. |
+| [JavaFX Maven Plugin](https://github.com/openjfx/javafx-maven-plugin) · `javafx-maven-plugin` | 0.0.8 | Spustenie [MusicApp](src/main/java/sk/upjs/ics/MusicApp.java) príkazom `mvn javafx:run`. |
+| [Maven Surefire Plugin](https://maven.apache.org/surefire/maven-surefire-plugin/) · `maven-surefire-plugin` | 3.5.4 | Spustenie testov cez `mvn test`. |
 
-### Spring Security Crypto 6.5.3 (`org.springframework.security:spring-security-crypto`)
+Zo [štandardného API JDK 21](https://docs.oracle.com/en/java/javase/21/docs/api/) projekt používa napríklad `java.net.http` na komunikáciu s Jamendom, `java.sql` na prístup k databáze, `java.nio.file` v [AudioStorageService](src/main/java/sk/upjs/ics/service/AudioStorageService.java) a `java.util.prefs` na uloženie nastavení jazyka a témy.
 
-- Zdroj: https://docs.spring.io/spring-security/reference/features/integrations/cryptography.html
-- Použitie: Hashovanie a overovanie hesiel pomocou `BCryptPasswordEncoder` a `PasswordEncoder`.
-- Súbory:
-  - [`src/main/java/sk/upjs/ics/service/RegisterService.java`](src/main/java/sk/upjs/ics/service/RegisterService.java)
+## Pôvod kódu a obrázkov
 
-### Jackson Databind 2.22.4 (`com.fasterxml.jackson.core:jackson-databind`)
+Odkazy vyššie označujú použité knižnice, služby a ich dokumentáciu. V zdrojových súboroch sa nepodarilo identifikovať konkrétnu URL prevzatého úryvku kódu. Pri prevzatých úryvkoch a knižniciach [pravidlá PAZ1c](https://paz1c.ics.upjs.sk/zaverecny-projekt/) vyžadujú uvedenie zdroja v komentári.
 
-- Zdroj: https://github.com/FasterXML/jackson-databind
-- Použitie: Spracovanie JSON odpovedí Jamendo API pomocou `ObjectMapper` a `JsonNode`.
-- Súbory:
-  - [`src/main/java/sk/upjs/ics/api/JamendoClient.java`](src/main/java/sk/upjs/ics/api/JamendoClient.java)
-
-### Project Lombok 1.18.46 (`org.projectlombok:lombok`)
-
-- Zdroj: https://projectlombok.org/
-- Použitie: Deklarovaná závislosť s rozsahom `compile`. V skontrolovaných modeloch ani ďalších skontrolovaných triedach sa nenašiel priamy import Lomboku; nejde o potvrdené použitie anotácií.
-- Súbory:
-  - [`pom.xml`](pom.xml)
-
-### SLF4J JDK14 1.7.36 (`org.slf4j:slf4j-jdk14`)
-
-- Zdroj: https://www.slf4j.org/
-- Použitie: Deklarovaná runtime väzba pre logovanie cez `java.util.logging`. Priame použitie SLF4J v skontrolovaných aplikačných triedach nebolo zistené. Java loggery nie sú samy osebe SLF4J.
-- Súbory:
-  - [`pom.xml`](pom.xml)
-
-### JUnit Jupiter 5.13.4 (`org.junit.jupiter:junit-jupiter`)
-
-- Zdroj: https://junit.org/
-- Použitie: Automatizované jednotkové a integračné testy, anotácie `@Test`, `@BeforeEach`, `@AfterEach` a assertions.
-- Súbory:
-  - [`src/test/java/sk/upjs/ics/api/JamendoClientTest.java`](src/test/java/sk/upjs/ics/api/JamendoClientTest.java)
-  - [`src/test/java/sk/upjs/ics/player/PlaybackQueueTest.java`](src/test/java/sk/upjs/ics/player/PlaybackQueueTest.java)
-  - [`src/test/java/sk/upjs/ics/DAO/postgresqlDAO/JamendoImportDAOTest.java`](src/test/java/sk/upjs/ics/DAO/postgresqlDAO/JamendoImportDAOTest.java)
-  - [`src/test/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresSongDAOTest.java`](src/test/java/sk/upjs/ics/DAO/postgresqlDAO/PostgresSongDAOTest.java)
-  - [`src/test/java/sk/upjs/ics/service/DiscoverServiceTest.java`](src/test/java/sk/upjs/ics/service/DiscoverServiceTest.java)
-  - [`src/test/java/sk/upjs/ics/service/DiscoverOnlineTest.java`](src/test/java/sk/upjs/ics/service/DiscoverOnlineTest.java)
-  - [`src/test/java/sk/upjs/ics/service/RecommendationServiceTest.java`](src/test/java/sk/upjs/ics/service/RecommendationServiceTest.java)
-  - [`src/test/java/sk/upjs/ics/service/PlaybackServiceTest.java`](src/test/java/sk/upjs/ics/service/PlaybackServiceTest.java)
-  - [`src/test/java/sk/upjs/ics/service/RegisterServiceTest.java`](src/test/java/sk/upjs/ics/service/RegisterServiceTest.java)
-  - [`src/test/java/sk/upjs/ics/service/ServiceTestBase.java`](src/test/java/sk/upjs/ics/service/ServiceTestBase.java)
-
-### Testcontainers PostgreSQL 1.21.4 (`org.testcontainers:postgresql`)
-
-- Zdroj: https://java.testcontainers.org/modules/databases/postgres/
-- Použitie: Dočasný PostgreSQL kontajner pre integračné testy. Priame použitie `PostgreSQLContainer` v TestDatabase; základné triedy testov ho využívajú nepriamo.
-- Súbory:
-  - [`src/test/java/sk/upjs/ics/TestDatabase.java`](src/test/java/sk/upjs/ics/TestDatabase.java)
-  - [`src/test/java/sk/upjs/ics/DAO/postgresqlDAO/DaoTestBase.java`](src/test/java/sk/upjs/ics/DAO/postgresqlDAO/DaoTestBase.java)
-  - [`src/test/java/sk/upjs/ics/service/ServiceTestBase.java`](src/test/java/sk/upjs/ics/service/ServiceTestBase.java)
-
-## 2. Externé služby a nástroje
-
-### Jamendo REST API v3.0
-
-- Zdroj: https://developer.jamendo.com/v3.0/docs
-- Použitie: Vyhľadávanie skladieb a albumov, denný výber, streamovanie a import metadát vrátane licenčných údajov. Jamendo nie je samostatná Maven knižnica.
-- Súbory:
-  - [`src/main/java/sk/upjs/ics/api/JamendoClient.java`](src/main/java/sk/upjs/ics/api/JamendoClient.java)
-  - [`src/main/java/sk/upjs/ics/api/JamendoTrack.java`](src/main/java/sk/upjs/ics/api/JamendoTrack.java)
-  - [`src/main/java/sk/upjs/ics/api/MusicTags.java`](src/main/java/sk/upjs/ics/api/MusicTags.java)
-  - [`src/main/java/sk/upjs/ics/DAO/JamendoDAO.java`](src/main/java/sk/upjs/ics/DAO/JamendoDAO.java)
-  - [`src/main/java/sk/upjs/ics/DAO/postgresqlDAO/JamendoImportDAO.java`](src/main/java/sk/upjs/ics/DAO/postgresqlDAO/JamendoImportDAO.java)
-  - [`src/main/java/sk/upjs/ics/service/DiscoverService.java`](src/main/java/sk/upjs/ics/service/DiscoverService.java)
-  - [`src/main/java/sk/upjs/ics/service/SearchService.java`](src/main/java/sk/upjs/ics/service/SearchService.java)
-  - [`src/main/java/sk/upjs/ics/service/MusicService.java`](src/main/java/sk/upjs/ics/service/MusicService.java)
-  - [`src/main/java/sk/upjs/ics/service/PlaybackService.java`](src/main/java/sk/upjs/ics/service/PlaybackService.java)
-  - [`src/main/java/sk/upjs/ics/Factory.java`](src/main/java/sk/upjs/ics/Factory.java)
-  - [`src/test/java/sk/upjs/ics/api/JamendoClientTest.java`](src/test/java/sk/upjs/ics/api/JamendoClientTest.java)
-  - [`src/test/java/sk/upjs/ics/service/DiscoverOnlineTest.java`](src/test/java/sk/upjs/ics/service/DiscoverOnlineTest.java)
-
-### PostgreSQL 17
-
-- Zdroj: https://www.postgresql.org/ — https://hub.docker.com/_/postgres
-- Použitie: Databázový server a SQL schéma.
-- Súbory:
-  - [`docker-compose.yml`](docker-compose.yml)
-  - [`database/and_music_schema.sql`](database/and_music_schema.sql)
-  - [`database/migrations/001_add_user_active.sql`](database/migrations/001_add_user_active.sql)
-  - [`src/main/java/sk/upjs/ics/DatabaseConnection.java`](src/main/java/sk/upjs/ics/DatabaseConnection.java)
-  - [`src/test/java/sk/upjs/ics/TestDatabase.java`](src/test/java/sk/upjs/ics/TestDatabase.java)
-
-### Docker a Docker Compose
-
-- Zdroj: https://docs.docker.com/compose/
-- Použitie: Spustenie databázového kontajnera; Docker využívajú aj integračné testy.
-- Súbory:
-  - [`docker-compose.yml`](docker-compose.yml)
-  - [`README.md`](README.md)
-  - [`src/test/java/sk/upjs/ics/TestDatabase.java`](src/test/java/sk/upjs/ics/TestDatabase.java)
-
-### Apache Maven Compiler Plugin 3.13.0
-
-- Zdroj: https://maven.apache.org/plugins/maven-compiler-plugin/
-- Použitie: Kompilácia zdrojového kódu pre Java 21.
-- Súbory:
-  - [`pom.xml`](pom.xml)
-
-### JavaFX Maven Plugin 0.0.8
-
-- Zdroj: https://github.com/openjfx/javafx-maven-plugin
-- Použitie: Spustenie aplikácie cez `mvn javafx:run`.
-- Súbory:
-  - [`pom.xml`](pom.xml)
-  - [`src/main/java/sk/upjs/ics/MusicApp.java`](src/main/java/sk/upjs/ics/MusicApp.java)
-
-### Apache Maven Surefire Plugin 3.5.4
-
-- Zdroj: https://maven.apache.org/surefire/maven-surefire-plugin/
-- Použitie: Spúšťanie automatizovaných testov pri `mvn test`.
-- Súbory:
-  - [`pom.xml`](pom.xml)
-  - [`.github/workflows/test.yml`](.github/workflows/test.yml)
-
-### GitHub Actions – checkout v4, setup-java v4
-
-- Zdroj: https://github.com/actions/checkout — https://github.com/actions/setup-java
-- Použitie: Automatické zostavenie a testovanie projektu, príprava JDK 21.
-- Súbory:
-  - [`.github/workflows/test.yml`](.github/workflows/test.yml)
-
-## 3. Štandardné API Java 21 (bez ďalšej knižnice)
-
-Zdroj: https://docs.oracle.com/en/java/javase/21/docs/api/
-
-- `java.net.http.HttpClient`: [`src/main/java/sk/upjs/ics/api/JamendoClient.java`](src/main/java/sk/upjs/ics/api/JamendoClient.java) – HTTP komunikácia.
-- `java.sql`: [`src/main/java/sk/upjs/ics/DatabaseConnection.java`](src/main/java/sk/upjs/ics/DatabaseConnection.java) – JDBC rozhranie.
-- `java.nio.file`: [`src/main/java/sk/upjs/ics/service/AudioStorageService.java`](src/main/java/sk/upjs/ics/service/AudioStorageService.java) – súborové operácie.
-- `java.util.prefs`: [`src/main/java/sk/upjs/ics/ui/ThemeManager.java`](src/main/java/sk/upjs/ics/ui/ThemeManager.java) – uloženie nastavení témy.
-
-## 4. Poznámka k zdrojom
-
-Tento súbor eviduje knižnice, nástroje a dokumentáciu. Odkazy neznamenajú, že bol aplikačný kód z uvedených stránok doslovne prevzatý. Ak bol konkrétny úsek kódu prevzatý z internetu, podľa pravidiel PAZ1c musí byť jeho skutočná URL uvedená aj v komentári pri danom úseku. Pôvod vlastných obrázkov `easterEgg.jpg` a `maxresdefault.jpg` nebol overený; prípadný externý zdroj je potrebné doplniť. Licencie skladieb a obalov získaných z Jamendo sa riadia podmienkami príslušných diel.
+Obrázok [easterEgg.jpg](src/main/resources/sk/upjs/ics/easterEgg.jpg) zobrazuje metóda `showEasterEgg()` v [MainController](src/main/java/sk/upjs/ics/controller/MainController.java). V repozitári sa objavil v [commite ac94601](https://github.com/BohdanGilyov/And_Music/commit/ac946018fefaf0f6791d62cc6f8bffc14ca67b7a). Pôvodný autor, zdroj obrázka a licencia zostávajú neoverené.
